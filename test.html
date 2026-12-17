@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EnvSpoofer v2 종합 테스트 페이지</title>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Malgun Gothic", sans-serif;
+      background: #0b1120;
+      color: #f1f5f9;
+      max-width: 820px;
+      margin: 28px auto;
+      padding: 0 16px 40px;
+      line-height: 1.55;
+    }
+    h1 { font-size: 22px; margin-bottom: 6px; }
+    p.note { color: #94a3b8; font-size: 13px; margin-bottom: 18px; }
+    .card {
+      background: #131c31;
+      border: 1px solid #233252;
+      border-radius: 10px;
+      padding: 15px 16px;
+      margin-bottom: 14px;
+    }
+    .card h2 { font-size: 15px; margin: 0 0 10px; color: #93c5fd; }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+    pre {
+      background: #0b1120;
+      border: 1px solid #1e293b;
+      border-radius: 8px;
+      padding: 11px;
+      overflow-x: auto;
+      font-size: 12px;
+      color: #a7f3d0;
+      margin: 0;
+    }
+    button {
+      background: #2563eb;
+      color: #fff;
+      border: none;
+      border-radius: 7px;
+      padding: 6px 12px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:hover { background: #1d4ed8; }
+    button.secondary { background: #334155; }
+    button.secondary:hover { background: #475569; }
+  </style>
+</head>
+<body>
+  <h1>EnvSpoofer v2 동작 확인 페이지</h1>
+  <p class="note">
+    확장 프로그램에서 GPS · 시간대 · 기기(모델명/GPU) · 네트워크(속도 제한/오프라인)를 변경한 뒤 아래 버튼으로 실제 웹페이지에 노출되는 값을 확인하세요.
+    (로컬 <code>file://</code>에서 확인하려면 <code>chrome://extensions</code> → EnvSpoofer 세부정보 → "파일 URL에 대한 액세스 허용"을 켜주세요.)
+  </p>
+
+  <div class="card">
+    <h2>📍 GPS 위치 · 이동 추적 · 시간대 · 언어</h2>
+    <div class="btn-row">
+      <button id="btn-gps">1회 GPS 조회</button>
+      <button id="btn-watch" class="secondary">실시간 추적 (watchPosition) 시작/중지</button>
+      <button id="btn-tz" class="secondary">시간대 / 언어 다시 읽기</button>
+    </div>
+    <pre id="out-gps">버튼을 눌러 조회하세요.</pre>
+    <pre id="out-tz" style="margin-top:8px;"></pre>
+  </div>
+
+  <div class="card">
+    <h2>📱 기기 모델명 · Client Hints · 하드웨어 · WebGL GPU</h2>
+    <div class="btn-row">
+      <button id="btn-device">기기 / GPU 정보 다시 읽기</button>
+    </div>
+    <pre id="out-device"></pre>
+  </div>
+
+  <div class="card">
+    <h2>🌐 네트워크 정보 · 실제 지연시간(fetch) 테스트</h2>
+    <div class="btn-row">
+      <button id="btn-net">네트워크 정보 다시 읽기</button>
+      <button id="btn-fetch" class="secondary">실제 fetch() 요청 지연시간 측정</button>
+    </div>
+    <pre id="out-net"></pre>
+    <pre id="out-fetch" style="margin-top:8px;">실제 fetch() 테스트 결과가 여기에 표시됩니다.</pre>
+  </div>
+
+  <script>
+    let watchId = null;
+
+    function getWebGLInfo() {
+      try {
+        const canvas = document.createElement('canvas');
+        const gl = canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
+        if (!gl) return { error: 'WebGL unavailable' };
+        const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+        if (!dbg) return { error: 'WEBGL_debug_renderer_info unavailable' };
+        return {
+          vendor: gl.getParameter(dbg.UNMASKED_VENDOR_WEBGL),
+          renderer: gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)
+        };
+      } catch (e) {
+        return { error: String(e) };
+      }
+    }
+
+    function readTimezoneAndLocale() {
+      const now = new Date();
+      const info = {
+        timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        timezoneOffsetMinutes: now.getTimezoneOffset(),
+        dateToString: now.toString(),
+        localeString: now.toLocaleString(),
+        navigatorLanguage: navigator.language,
+        navigatorLanguages: navigator.languages
+      };
+      document.getElementById('out-tz').textContent = JSON.stringify(info, null, 2);
+    }
+
+    async function readDevice() {
+      let uaData = null;
+      if (navigator.userAgentData) {
+        try {
+          uaData = await navigator.userAgentData.getHighEntropyValues([
+            'platform', 'platformVersion', 'model', 'architecture', 'bitness', 'uaFullVersion', 'fullVersionList'
+          ]);
+        } catch (e) {
+          uaData = navigator.userAgentData.toJSON?.() || String(e);
+        }
+      }
+      const info = {
+        userAgent: navigator.userAgent,
+        platform: navigator.platform,
+        vendor: navigator.vendor,
+        maxTouchPoints: navigator.maxTouchPoints,
+        hasOnTouchStart: 'ontouchstart' in window,
+        iosStandalone: navigator.standalone,
+        pointerCoarse: window.matchMedia('(pointer: coarse)').matches,
+        hoverNone: window.matchMedia('(hover: none)').matches,
+        orientation: screen.orientation?.type,
+        hardwareConcurrency: navigator.hardwareConcurrency,
+        deviceMemory: navigator.deviceMemory,
+        screen: `${screen.width}x${screen.height} (DPR: ${window.devicePixelRatio})`,
+        webgl: getWebGLInfo(),
+        userAgentData: uaData
+      };
+      document.getElementById('out-device').textContent = JSON.stringify(info, null, 2);
+    }
+
+    function readNetwork() {
+      const c = navigator.connection;
+      const info = {
+        onLine: navigator.onLine,
+        connection: c ? {
+          type: c.type,
+          effectiveType: c.effectiveType,
+          downlink: c.downlink,
+          rtt: c.rtt,
+          saveData: c.saveData
+        } : null
+      };
+      document.getElementById('out-net').textContent = JSON.stringify(info, null, 2);
+    }
+
+    function formatPos(pos) {
+      return JSON.stringify({
+        latitude: pos.coords.latitude,
+        longitude: pos.coords.longitude,
+        accuracy: pos.coords.accuracy,
+        altitude: pos.coords.altitude,
+        speed: pos.coords.speed,
+        heading: pos.coords.heading,
+        timestamp: new Date(pos.timestamp).toLocaleTimeString()
+      }, null, 2);
+    }
+
+    document.getElementById('btn-gps').addEventListener('click', () => {
+      const out = document.getElementById('out-gps');
+      out.textContent = '조회 중...';
+      navigator.geolocation.getCurrentPosition(
+        (pos) => { out.textContent = formatPos(pos); },
+        (err) => { out.textContent = `오류 (${err.code}): ${err.message}`; },
+        { enableHighAccuracy: true, timeout: 5000 }
+      );
+    });
+
+    document.getElementById('btn-watch').addEventListener('click', () => {
+      const out = document.getElementById('out-gps');
+      if (watchId !== null) {
+        navigator.geolocation.clearWatch(watchId);
+        watchId = null;
+        out.textContent += '\n\n[실시간 추적 중지됨]';
+        return;
+      }
+      out.textContent = '실시간 추적 시작...';
+      watchId = navigator.geolocation.watchPosition(
+        (pos) => { out.textContent = '[실시간 추적 중]\n' + formatPos(pos); },
+        (err) => { out.textContent = `오류 (${err.code}): ${err.message}`; }
+      );
+    });
+
+    document.getElementById('btn-fetch').addEventListener('click', async () => {
+      const out = document.getElementById('out-fetch');
+      out.textContent = 'https://httpbin.org/get 요청 중...';
+      const t0 = performance.now();
+      try {
+        const res = await fetch('https://httpbin.org/get', { cache: 'no-store' });
+        const data = await res.json();
+        const elapsed = Math.round(performance.now() - t0);
+        out.textContent = JSON.stringify({
+          elapsedMs: elapsed,
+          status: res.status,
+          originIp: data.origin,
+          receivedHeaders: {
+            'User-Agent': data.headers?.['User-Agent'],
+            'Sec-Ch-Ua': data.headers?.['Sec-Ch-Ua'],
+            'Sec-Ch-Ua-Model': data.headers?.['Sec-Ch-Ua-Model'],
+            'Sec-Ch-Ua-Platform': data.headers?.['Sec-Ch-Ua-Platform'],
+            'Accept-Language': data.headers?.['Accept-Language']
+          }
+        }, null, 2);
+      } catch (err) {
+        const elapsed = Math.round(performance.now() - t0);
+        out.textContent = `요청 실패 (${elapsed}ms): ${err.message}`;
+      }
+    });
+
+    document.getElementById('btn-tz').addEventListener('click', readTimezoneAndLocale);
+    document.getElementById('btn-device').addEventListener('click', readDevice);
+    document.getElementById('btn-net').addEventListener('click', readNetwork);
+
+    window.addEventListener('online', readNetwork);
+    window.addEventListener('offline', readNetwork);
+
+    readTimezoneAndLocale();
+    readDevice();
+    readNetwork();
+  </script>
+</body>
+</html>

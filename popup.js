@@ -1,0 +1,601 @@
+const STORAGE_KEY = 'envSpooferConfig';
+
+let config = structuredClone(DEFAULT_CONFIG);
+let saveTimer = null;
+
+function mergeWithDefaults(saved) {
+  return {
+    gps: { ...DEFAULT_CONFIG.gps, ...(saved?.gps || {}) },
+    device: { ...DEFAULT_CONFIG.device, ...(saved?.device || {}) },
+    network: { ...DEFAULT_CONFIG.network, ...(saved?.network || {}) },
+    proxy: { ...DEFAULT_CONFIG.proxy, ...(saved?.proxy || {}) }
+  };
+}
+
+function $(id) {
+  return document.getElementById(id);
+}
+
+function setSaveStatus(text) {
+  const el = $('save-status');
+  if (el) el.textContent = text;
+}
+
+function saveConfig(immediate = false) {
+  updateStatusPills();
+  const commit = () => {
+    chrome.storage.local.set({ [STORAGE_KEY]: config }, () => {
+      setSaveStatus('저장 및 적용 완료 ✓ (HTTP 헤더 변경은 ↻ 새로고침 시 반영)');
+    });
+  };
+
+  if (saveTimer) clearTimeout(saveTimer);
+  if (immediate) {
+    commit();
+  } else {
+    setSaveStatus('저장 중...');
+    saveTimer = setTimeout(commit, 150);
+  }
+}
+
+function updateStatusPills() {
+  const gpsOn = Boolean(config.gps.enabled);
+  const devOn = Boolean(config.device.enabled);
+  const netOn = Boolean(config.network.enabled);
+  const proxyOn = Boolean(config.proxy.enabled && config.proxy.host.trim());
+
+  const setPill = (id, label, on) => {
+    const el = $(id);
+    el.textContent = `${label} ${on ? 'ON' : 'OFF'}`;
+    el.classList.toggle('on', on);
+  };
+
+  setPill('pill-gps', 'GPS', gpsOn);
+  setPill('pill-device', '기기', devOn);
+  setPill('pill-network', '네트워크', netOn);
+  setPill('pill-proxy', '프록시', proxyOn);
+}
+
+function estimateTimezoneFromCoords(lat, lng) {
+  // Simple nearest-major-region estimation when user clicks arbitrary map point
+  if (lng >= 124 && lng <= 132 && lat >= 33 && lat <= 40) return { timeZone: 'Asia/Seoul', locale: 'ko-KR' };
+  if (lng > 132 && lng <= 146 && lat >= 30 && lat <= 46) return { timeZone: 'Asia/Tokyo', locale: 'ja-JP' };
+  if (lng >= 98 && lng <= 115 && lat >= -10 && lat <= 20) return { timeZone: 'Asia/Singapore', locale: 'en-SG' };
+  if (lng >= 112 && lng <= 155 && lat <= -10) return { timeZone: 'Australia/Sydney', locale: 'en-AU' };
+  if (lng >= -10 && lng <= 2 && lat >= 49 && lat <= 60) return { timeZone: 'Europe/London', locale: 'en-GB' };
+  if (lng > 2 && lng <= 16 && lat >= 42 && lat <= 55) return { timeZone: 'Europe/Paris', locale: 'fr-FR' };
+  if (lng >= -85 && lng <= -65 && lat >= 24 && lat <= 50) return { timeZone: 'America/New_York', locale: 'en-US' };
+  if (lng >= -130 && lng <= -105 && lat >= 24 && lat <= 50) return { timeZone: 'America/Los_Angeles', locale: 'en-US' };
+  return { timeZone: 'UTC', locale: 'en-US' };
+}
+
+function updateMapPin(lat, lng) {
+  const clampedLat = Math.max(-90, Math.min(90, Number(lat) || 0));
+  const clampedLng = Math.max(-180, Math.min(180, Number(lng) || 0));
+  const x = clampedLng + 180;
+  const y = 90 - clampedLat;
+  const pin = $('map-pin');
+  if (pin) {
+    pin.setAttribute('transform', `translate(${x.toFixed(1)}, ${y.toFixed(1)})`);
+  }
+  const label = $('map-coords-label');
+  if (label) {
+    label.textContent = `${clampedLat.toFixed(4)}, ${clampedLng.toFixed(4)}`;
+  }
+}
+
+function populateTimezones() {
+  const select = $('gps-timezone');
+  select.innerHTML = '';
+  for (const tz of ENV_SPOOFER_PRESETS.timeZones) {
+    const opt = document.createElement('option');
+    opt.value = tz.value;
+    opt.textContent = tz.label;
+    select.appendChild(opt);
+  }
+}
+
+function renderGpsPresets() {
+  const container = $('gps-presets');
+  container.innerHTML = '';
+  for (const preset of ENV_SPOOFER_PRESETS.gps) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'chip' + (config.gps.presetId === preset.id ? ' selected' : '');
+    btn.textContent = preset.name;
+    btn.addEventListener('click', () => {
+      config.gps.presetId = preset.id;
+      config.gps.lat = preset.lat;
+      config.gps.lng = preset.lng;
+      config.gps.accuracy = preset.accuracy;
+      config.gps.altitude = preset.altitude;
+      config.gps.timeZone = preset.timeZone;
+      config.gps.locale = preset.locale;
+      config.gps.enabled = true;
+      syncUiFromConfig();
+      saveConfig(true);
+    });
+    container.appendChild(btn);
+  }
+}
+
+function renderDevicePresets() {
+  const container = $('device-presets');
+  container.innerHTML = '';
+  for (const preset of ENV_SPOOFER_PRESETS.devices) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'device-card' + (config.device.presetId === preset.id ? ' selected' : '');
+
+    const icon = preset.category === 'mobile' ? '📱' : preset.category === 'tablet' ? '📲' : '💻';
+    btn.innerHTML = `
+      <div class="device-card-name">${icon} ${preset.name}</div>
+      <div class="device-card-meta">${preset.sublabel || preset.platform}</div>
+    `;
+
+    btn.addEventListener('click', () => {
+      config.device = {
+        ...config.device,
+        enabled: true,
+        presetId: preset.id,
+        isIOS: Boolean(preset.isIOS),
+        userAgent: preset.userAgent,
+        platform: preset.platform,
+        vendor: preset.vendor,
+        mobile: preset.mobile,
+        maxTouchPoints: preset.maxTouchPoints,
+        hardwareConcurrency: preset.hardwareConcurrency,
+        deviceMemory: preset.deviceMemory,
+        screenWidth: preset.screenWidth,
+        screenHeight: preset.screenHeight,
+        devicePixelRatio: preset.devicePixelRatio,
+        webglVendor: preset.webglVendor,
+        webglRenderer: preset.webglRenderer,
+        chUa: preset.chUa,
+        chFullVersionList: preset.chFullVersionList,
+        chPlatform: preset.chPlatform,
+        chPlatformVersion: preset.chPlatformVersion,
+        chModel: preset.chModel,
+        chArch: preset.chArch,
+        chBitness: preset.chBitness,
+        chMobile: preset.chMobile
+      };
+      syncUiFromConfig();
+      saveConfig(true);
+    });
+    container.appendChild(btn);
+  }
+}
+
+function renderNetworkPresets() {
+  const container = $('network-presets');
+  container.innerHTML = '';
+  for (const preset of ENV_SPOOFER_PRESETS.networks) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'chip' + (config.network.presetId === preset.id ? ' selected' : '');
+    btn.textContent = preset.name;
+    btn.addEventListener('click', () => {
+      config.network = {
+        ...config.network,
+        enabled: true,
+        presetId: preset.id,
+        type: preset.type,
+        effectiveType: preset.effectiveType,
+        downlink: preset.downlink,
+        rtt: preset.rtt,
+        saveData: preset.saveData,
+        onLine: preset.onLine
+      };
+      syncUiFromConfig();
+      saveConfig(true);
+    });
+    container.appendChild(btn);
+  }
+}
+
+function syncUiFromConfig() {
+  // GPS
+  $('gps-enabled').checked = Boolean(config.gps.enabled);
+  $('gps-lat').value = config.gps.lat;
+  $('gps-lng').value = config.gps.lng;
+  $('gps-accuracy').value = config.gps.accuracy;
+  $('gps-altitude').value = config.gps.altitude ?? '';
+  $('gps-speed').value = config.gps.speed ?? 0;
+  $('gps-heading').value = config.gps.heading ?? 0;
+  $('gps-jitter').checked = Boolean(config.gps.jitter);
+  $('gps-spoof-tz').checked = Boolean(config.gps.spoofTimezone);
+  $('gps-timezone').value = config.gps.timeZone || 'Asia/Seoul';
+  $('gps-spoof-locale').checked = Boolean(config.gps.spoofLocale);
+  updateMapPin(config.gps.lat, config.gps.lng);
+  renderGpsPresets();
+
+  // Device
+  $('device-enabled').checked = Boolean(config.device.enabled);
+  $('device-spoof-screen').checked = Boolean(config.device.spoofScreen);
+  $('device-spoof-webgl').checked = Boolean(config.device.spoofWebgl);
+  $('device-ua').value = config.device.userAgent || '';
+  $('device-ch-model').value = config.device.chModel || '';
+  $('device-platform').value = config.device.platform || '';
+  $('device-ch-platform').value = config.device.chPlatform || '';
+  $('device-webgl-renderer').value = config.device.webglRenderer || '';
+  $('device-touch').value = config.device.maxTouchPoints ?? 0;
+  $('device-width').value = config.device.screenWidth ?? 1920;
+  $('device-height').value = config.device.screenHeight ?? 1080;
+  $('device-mobile').checked = Boolean(config.device.mobile);
+  renderDevicePresets();
+
+  // Network
+  $('network-enabled').checked = Boolean(config.network.enabled);
+  $('net-type').value = config.network.type || 'wifi';
+  $('net-effective').value = config.network.effectiveType || '4g';
+  $('net-downlink').value = config.network.downlink ?? 100;
+  $('net-rtt').value = config.network.rtt ?? 20;
+  $('net-online').checked = Boolean(config.network.onLine);
+  $('net-savedata').checked = Boolean(config.network.saveData);
+  $('net-real-throttle').checked = Boolean(config.network.realThrottle);
+  $('net-block-offline').checked = Boolean(config.network.blockWhenOffline);
+  renderNetworkPresets();
+
+  // Proxy
+  $('proxy-enabled').checked = Boolean(config.proxy.enabled);
+  $('proxy-scheme').value = config.proxy.scheme || 'http';
+  $('proxy-host').value = config.proxy.host || '';
+  $('proxy-port').value = config.proxy.port || 8080;
+  $('proxy-bypass').value = config.proxy.bypassList || '';
+  $('proxy-webrtc').checked = Boolean(config.proxy.protectWebRtc);
+
+  updateStatusPills();
+}
+
+function bindEvents() {
+  // Tabs
+  document.querySelectorAll('.tab').forEach((tabBtn) => {
+    tabBtn.addEventListener('click', () => {
+      document.querySelectorAll('.tab').forEach((b) => b.classList.remove('active'));
+      document.querySelectorAll('.panel').forEach((p) => p.classList.remove('active'));
+      tabBtn.classList.add('active');
+      $(`panel-${tabBtn.dataset.tab}`).classList.add('active');
+    });
+  });
+
+  // Header
+  $('btn-reload').addEventListener('click', () => {
+    chrome.runtime.sendMessage({ type: 'RELOAD_ACTIVE_TAB' });
+    setSaveStatus('현재 탭을 새로고침했습니다');
+  });
+
+  $('btn-reset-all').addEventListener('click', () => {
+    config.gps.enabled = false;
+    config.device.enabled = false;
+    config.network.enabled = false;
+    config.proxy.enabled = false;
+    syncUiFromConfig();
+    saveConfig(true);
+    setSaveStatus('모든 위장 설정을 해제했습니다');
+  });
+
+  // GPS Map Picker & Google Maps Tab Import
+  $('btn-open-map-picker').addEventListener('click', () => {
+    chrome.windows.create({
+      url: chrome.runtime.getURL('map-picker.html'),
+      type: 'popup',
+      width: 980,
+      height: 680
+    });
+  });
+
+  $('btn-import-gmaps-tab').addEventListener('click', () => {
+    chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+      const url = tabs[0]?.url || '';
+      const pinMatch = url.match(/!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/);
+      const atMatch = url.match(/@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/);
+      const match = pinMatch || atMatch;
+
+      if (!match) {
+        setSaveStatus('현재 탭이 구글 지도가 아니거나 좌표가 없습니다 (먼저 구글 지도에서 장소를 클릭하세요)');
+        return;
+      }
+
+      const lat = Number(parseFloat(match[1]).toFixed(6));
+      const lng = Number(parseFloat(match[2]).toFixed(6));
+      const estimated = estimateTimezoneFromCoords(lat, lng);
+
+      config.gps.lat = lat;
+      config.gps.lng = lng;
+      config.gps.timeZone = estimated.timeZone;
+      config.gps.locale = estimated.locale;
+      config.gps.presetId = 'custom';
+      config.gps.enabled = true;
+      syncUiFromConfig();
+      saveConfig(true);
+      setSaveStatus(`구글 지도 좌표 적용 완료: ${lat}, ${lng}`);
+    });
+  });
+
+  // GPS
+  $('gps-enabled').addEventListener('change', (e) => {
+    config.gps.enabled = e.target.checked;
+    saveConfig(true);
+  });
+
+  $('gps-lat').addEventListener('input', (e) => {
+    config.gps.lat = parseFloat(e.target.value) || 0;
+    config.gps.presetId = 'custom';
+    updateMapPin(config.gps.lat, config.gps.lng);
+    renderGpsPresets();
+    saveConfig();
+  });
+
+  $('gps-lng').addEventListener('input', (e) => {
+    config.gps.lng = parseFloat(e.target.value) || 0;
+    config.gps.presetId = 'custom';
+    updateMapPin(config.gps.lat, config.gps.lng);
+    renderGpsPresets();
+    saveConfig();
+  });
+
+  $('gps-accuracy').addEventListener('input', (e) => {
+    config.gps.accuracy = Math.max(1, parseInt(e.target.value, 10) || 12);
+    saveConfig();
+  });
+
+  $('gps-altitude').addEventListener('input', (e) => {
+    config.gps.altitude = e.target.value === '' ? null : parseFloat(e.target.value);
+    saveConfig();
+  });
+
+  $('gps-speed').addEventListener('input', (e) => {
+    config.gps.speed = Math.max(0, parseFloat(e.target.value) || 0);
+    saveConfig();
+  });
+
+  $('gps-heading').addEventListener('input', (e) => {
+    config.gps.heading = Math.max(0, Math.min(360, parseFloat(e.target.value) || 0));
+    saveConfig();
+  });
+
+  $('gps-jitter').addEventListener('change', (e) => {
+    config.gps.jitter = e.target.checked;
+    saveConfig(true);
+  });
+
+  $('gps-spoof-tz').addEventListener('change', (e) => {
+    config.gps.spoofTimezone = e.target.checked;
+    saveConfig(true);
+  });
+
+  $('gps-timezone').addEventListener('change', (e) => {
+    config.gps.timeZone = e.target.value;
+    const match = ENV_SPOOFER_PRESETS.timeZones.find((t) => t.value === e.target.value);
+    if (match) config.gps.locale = match.locale;
+    saveConfig(true);
+  });
+
+  $('gps-spoof-locale').addEventListener('change', (e) => {
+    config.gps.spoofLocale = e.target.checked;
+    saveConfig(true);
+  });
+
+  $('gps-map').addEventListener('click', (e) => {
+    const svg = $('world-svg');
+    const rect = svg.getBoundingClientRect();
+    const relX = (e.clientX - rect.left) / rect.width;
+    const relY = (e.clientY - rect.top) / rect.height;
+    const lng = Number((relX * 360 - 180).toFixed(4));
+    const lat = Number((90 - relY * 180).toFixed(4));
+
+    config.gps.lat = Math.max(-90, Math.min(90, lat));
+    config.gps.lng = Math.max(-180, Math.min(180, lng));
+    const estimated = estimateTimezoneFromCoords(config.gps.lat, config.gps.lng);
+    config.gps.timeZone = estimated.timeZone;
+    config.gps.locale = estimated.locale;
+    config.gps.presetId = 'custom';
+    config.gps.enabled = true;
+    syncUiFromConfig();
+    saveConfig(true);
+  });
+
+  // Device
+  $('device-enabled').addEventListener('change', (e) => {
+    config.device.enabled = e.target.checked;
+    saveConfig(true);
+  });
+
+  $('device-spoof-screen').addEventListener('change', (e) => {
+    config.device.spoofScreen = e.target.checked;
+    saveConfig(true);
+  });
+
+  $('device-spoof-webgl').addEventListener('change', (e) => {
+    config.device.spoofWebgl = e.target.checked;
+    saveConfig(true);
+  });
+
+  $('device-ua').addEventListener('input', (e) => {
+    config.device.userAgent = e.target.value;
+    config.device.presetId = 'custom';
+    renderDevicePresets();
+    saveConfig();
+  });
+
+  $('device-ch-model').addEventListener('input', (e) => {
+    config.device.chModel = e.target.value;
+    config.device.presetId = 'custom';
+    renderDevicePresets();
+    saveConfig();
+  });
+
+  $('device-platform').addEventListener('input', (e) => {
+    config.device.platform = e.target.value;
+    config.device.presetId = 'custom';
+    saveConfig();
+  });
+
+  $('device-ch-platform').addEventListener('input', (e) => {
+    config.device.chPlatform = e.target.value;
+    config.device.presetId = 'custom';
+    saveConfig();
+  });
+
+  $('device-webgl-renderer').addEventListener('input', (e) => {
+    config.device.webglRenderer = e.target.value;
+    config.device.presetId = 'custom';
+    saveConfig();
+  });
+
+  $('device-touch').addEventListener('input', (e) => {
+    config.device.maxTouchPoints = Math.max(0, parseInt(e.target.value, 10) || 0);
+    saveConfig();
+  });
+
+  $('device-width').addEventListener('input', (e) => {
+    config.device.screenWidth = Math.max(200, parseInt(e.target.value, 10) || 1920);
+    saveConfig();
+  });
+
+  $('device-height').addEventListener('input', (e) => {
+    config.device.screenHeight = Math.max(200, parseInt(e.target.value, 10) || 1080);
+    saveConfig();
+  });
+
+  $('device-mobile').addEventListener('change', (e) => {
+    config.device.mobile = e.target.checked;
+    config.device.chMobile = e.target.checked ? '?1' : '?0';
+    saveConfig(true);
+  });
+
+  // Network
+  $('network-enabled').addEventListener('change', (e) => {
+    config.network.enabled = e.target.checked;
+    saveConfig(true);
+  });
+
+  $('net-type').addEventListener('change', (e) => {
+    config.network.type = e.target.value;
+    config.network.presetId = 'custom';
+    if (e.target.value === 'none') {
+      config.network.onLine = false;
+      $('net-online').checked = false;
+    }
+    renderNetworkPresets();
+    saveConfig(true);
+  });
+
+  $('net-effective').addEventListener('change', (e) => {
+    config.network.effectiveType = e.target.value;
+    config.network.presetId = 'custom';
+    renderNetworkPresets();
+    saveConfig(true);
+  });
+
+  $('net-downlink').addEventListener('input', (e) => {
+    config.network.downlink = Math.max(0, parseFloat(e.target.value) || 0);
+    config.network.presetId = 'custom';
+    renderNetworkPresets();
+    saveConfig();
+  });
+
+  $('net-rtt').addEventListener('input', (e) => {
+    config.network.rtt = Math.max(0, parseInt(e.target.value, 10) || 0);
+    config.network.presetId = 'custom';
+    renderNetworkPresets();
+    saveConfig();
+  });
+
+  $('net-online').addEventListener('change', (e) => {
+    config.network.onLine = e.target.checked;
+    config.network.presetId = 'custom';
+    renderNetworkPresets();
+    saveConfig(true);
+  });
+
+  $('net-savedata').addEventListener('change', (e) => {
+    config.network.saveData = e.target.checked;
+    config.network.presetId = 'custom';
+    renderNetworkPresets();
+    saveConfig(true);
+  });
+
+  $('net-real-throttle').addEventListener('change', (e) => {
+    config.network.realThrottle = e.target.checked;
+    saveConfig(true);
+  });
+
+  $('net-block-offline').addEventListener('change', (e) => {
+    config.network.blockWhenOffline = e.target.checked;
+    saveConfig(true);
+  });
+
+  // Proxy
+  $('proxy-enabled').addEventListener('change', (e) => {
+    config.proxy.enabled = e.target.checked;
+    saveConfig(true);
+  });
+
+  $('proxy-scheme').addEventListener('change', (e) => {
+    config.proxy.scheme = e.target.value;
+    saveConfig(true);
+  });
+
+  $('proxy-host').addEventListener('input', (e) => {
+    config.proxy.host = e.target.value;
+    saveConfig();
+  });
+
+  $('proxy-port').addEventListener('input', (e) => {
+    config.proxy.port = parseInt(e.target.value, 10) || 8080;
+    saveConfig();
+  });
+
+  $('proxy-bypass').addEventListener('input', (e) => {
+    config.proxy.bypassList = e.target.value;
+    saveConfig();
+  });
+
+  $('proxy-webrtc').addEventListener('change', (e) => {
+    config.proxy.protectWebRtc = e.target.checked;
+    saveConfig(true);
+  });
+
+  $('btn-check-ip').addEventListener('click', async () => {
+    const out = $('ip-check-result');
+    out.textContent = '현재 공인 IP 조회 중...';
+    try {
+      const res = await fetch('https://ipwho.is/', { cache: 'no-store' });
+      const data = await res.json();
+      if (data && data.ip) {
+        const loc = [data.country, data.city].filter(Boolean).join(' / ');
+        const isp = data.connection?.isp || data.connection?.org || '';
+        out.textContent = `IP: ${data.ip}${loc ? ` (${loc})` : ''}${isp ? ` · ${isp}` : ''}`;
+      } else {
+        throw new Error('empty response');
+      }
+    } catch (_err) {
+      try {
+        const res2 = await fetch('https://api.ipify.org?format=json', { cache: 'no-store' });
+        const data2 = await res2.json();
+        out.textContent = `IP: ${data2.ip}`;
+      } catch (err2) {
+        out.textContent = `연결 실패 — 프록시 주소/포트가 올바른지 확인하세요 (${err2.message})`;
+      }
+    }
+  });
+}
+
+// Keep popup live-synced when map-picker window saves coordinates
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === 'local' && changes[STORAGE_KEY]) {
+    config = mergeWithDefaults(changes[STORAGE_KEY].newValue);
+    syncUiFromConfig();
+  }
+});
+
+document.addEventListener('DOMContentLoaded', () => {
+  populateTimezones();
+  bindEvents();
+  chrome.storage.local.get(STORAGE_KEY, (result) => {
+    config = mergeWithDefaults(result[STORAGE_KEY]);
+    syncUiFromConfig();
+  });
+});

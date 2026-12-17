@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EnvSpoofer — 구글 지도로 GPS 위치 선택</title>
+  <link rel="stylesheet" href="map-picker.css" />
+</head>
+<body>
+  <div class="picker-app">
+    <!-- Top toolbar -->
+    <header class="toolbar">
+      <div class="search-wrap">
+        <input
+          type="text"
+          id="search-input"
+          placeholder="장소 검색 (예: 강남역, 롯데타워, 시부야, 타임스퀘어) 또는 구글 지도 URL 붙여넣기..."
+          autocomplete="off"
+        />
+        <button id="btn-search" class="btn primary">검색</button>
+        <div id="search-results" class="search-results hidden"></div>
+      </div>
+
+      <div class="layer-switch" role="group" aria-label="지도 스타일">
+        <button class="layer-btn active" data-layer="google_roadmap">Google 지도</button>
+        <button class="layer-btn" data-layer="google_hybrid">Google 위성</button>
+        <button class="layer-btn" data-layer="osm">OSM</button>
+      </div>
+    </header>
+
+    <!-- Map Viewport -->
+    <main class="map-stage" id="map-stage">
+      <div class="tile-layer" id="tile-layer"></div>
+      <div class="pin-marker" id="pin-marker">
+        <div class="pin-pulse"></div>
+        <div class="pin-head"></div>
+      </div>
+
+      <div class="map-hint">지도를 드래그하여 이동하고, 원하는 위치를 <strong>클릭</strong>해 핀을 찍으세요 (마우스 휠 확대/축소)</div>
+
+      <div class="zoom-controls">
+        <button id="btn-zoom-in" title="확대">+</button>
+        <div id="zoom-level">15</div>
+        <button id="btn-zoom-out" title="축소">−</button>
+      </div>
+    </main>
+
+    <!-- Bottom Action Bar -->
+    <footer class="bottom-bar">
+      <div class="coord-info">
+        <div class="coord-badge">
+          <span class="label">선택 좌표</span>
+          <strong id="selected-coords">37.497900, 127.027600</strong>
+        </div>
+        <div class="coord-badge">
+          <span class="label">자동 시간대</span>
+          <strong id="selected-tz">Asia/Seoul</strong>
+        </div>
+      </div>
+      <div class="action-btns">
+        <button id="btn-open-gmaps" class="btn secondary" title="외부 구글 지도에서 보기">구글 지도 열기 ↗</button>
+        <button id="btn-apply" class="btn success">✅ 이 위치로 GPS 적용</button>
+      </div>
+    </footer>
+  </div>
+
+  <script src="presets.js"></script>
+  <script src="map-picker.js"></script>
+</body>
+</html>
