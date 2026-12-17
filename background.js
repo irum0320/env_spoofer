@@ -29,6 +29,7 @@ function mergeWithDefaults(saved) {
     device: { ...DEFAULT_CONFIG.device, ...(saved?.device || {}) },
     network: { ...DEFAULT_CONFIG.network, ...(saved?.network || {}) },
     proxy: { ...DEFAULT_CONFIG.proxy, ...(saved?.proxy || {}) },
+    savedLocations: Array.isArray(saved?.savedLocations) ? saved.savedLocations : [],
     excludedDomains: Array.isArray(saved?.excludedDomains) ? saved.excludedDomains : []
   };
 }

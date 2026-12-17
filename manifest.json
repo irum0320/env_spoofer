@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "EnvSpoofer - GPS · 기기 · 네트워크 변경기",
-  "version": "2.3.0",
+  "version": "2.4.0",
   "description": "GPS 위치·시간대, 접속 기기(실제 모델명/UA/Client Hints/GPU), 네트워크 정보·속도 제한·오프라인 차단·프록시·WebRTC IP 보호를 자유롭게 변경하는 크롬 확장 프로그램입니다.",
   "permissions": [
     "storage",

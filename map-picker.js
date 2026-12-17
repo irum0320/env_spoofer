@@ -307,24 +307,49 @@ function bindEvents() {
     chrome.tabs.create({ url });
   });
 
-  $('btn-apply').addEventListener('click', () => {
+  function applyCoordinates(alsoSave) {
     chrome.storage.local.get(STORAGE_KEY, (res) => {
       const saved = res[STORAGE_KEY] || {};
       const tz = estimateTimezoneFromCoords(state.pinLat, state.pinLng);
+      const lat = Number(state.pinLat.toFixed(6));
+      const lng = Number(state.pinLng.toFixed(6));
+      const existingList = Array.isArray(saved.savedLocations) ? saved.savedLocations : [];
+      let nextList = existingList;
+      let savedId = '';
+
+      if (alsoSave) {
+        const rawName = ($('save-name-input').value || '').trim();
+        const searchVal = ($('search-input').value || '').trim();
+        const name = rawName || (searchVal && !parseCoordsFromTextOrUrl(searchVal) ? searchVal.slice(0, 30) : `위치 (${lat.toFixed(3)}, ${lng.toFixed(3)})`);
+        savedId = `loc_${Date.now()}`;
+        const newLoc = {
+          id: savedId,
+          name,
+          lat,
+          lng,
+          accuracy: saved.gps?.accuracy ?? 12,
+          altitude: saved.gps?.altitude ?? null,
+          timeZone: tz.timeZone,
+          locale: tz.locale
+        };
+        nextList = [newLoc, ...existingList];
+      }
+
       const merged = {
         gps: {
           ...DEFAULT_CONFIG.gps,
           ...(saved.gps || {}),
           enabled: true,
-          presetId: 'custom',
-          lat: Number(state.pinLat.toFixed(6)),
-          lng: Number(state.pinLng.toFixed(6)),
+          savedId,
+          lat,
+          lng,
           timeZone: tz.timeZone,
           locale: tz.locale
         },
         device: { ...DEFAULT_CONFIG.device, ...(saved.device || {}) },
         network: { ...DEFAULT_CONFIG.network, ...(saved.network || {}) },
         proxy: { ...DEFAULT_CONFIG.proxy, ...(saved.proxy || {}) },
+        savedLocations: nextList,
         excludedDomains: Array.isArray(saved.excludedDomains) ? saved.excludedDomains : []
       };
 
@@ -332,6 +357,12 @@ function bindEvents() {
         window.close();
       });
     });
+  }
+
+  $('btn-apply').addEventListener('click', () => applyCoordinates(false));
+  $('btn-save-apply').addEventListener('click', () => applyCoordinates(true));
+  $('save-name-input').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') applyCoordinates(true);
   });
 
   window.addEventListener('resize', renderMap);

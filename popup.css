@@ -236,6 +236,97 @@ body {
   display: none;
 }
 
+.quick-bar.hidden {
+  display: none;
+}
+
+.save-loc-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px;
+}
+
+.save-loc-row input {
+  padding: 6px 9px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: #0f172a;
+  color: var(--text);
+  font-size: 12px;
+  outline: none;
+}
+
+.save-loc-row input:focus {
+  border-color: var(--accent);
+}
+
+.saved-loc-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.saved-empty {
+  font-size: 11px;
+  color: var(--text-muted);
+  padding: 6px 8px;
+  background: #0f172a;
+  border: 1px dashed var(--border);
+  border-radius: 7px;
+  width: 100%;
+  text-align: center;
+}
+
+.saved-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 6px 4px 9px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 11.5px;
+  transition: all 0.15s;
+}
+
+.saved-chip:hover {
+  border-color: var(--accent);
+  background: var(--surface-hover);
+}
+
+.saved-chip.selected {
+  background: rgba(59, 130, 246, 0.22);
+  border-color: var(--accent);
+  color: #93c5fd;
+  font-weight: 600;
+}
+
+.saved-chip-apply {
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  padding: 0;
+}
+
+.saved-chip-del {
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0 2px;
+  border-radius: 4px;
+}
+
+.saved-chip-del:hover {
+  color: #fda4af;
+  background: rgba(244, 63, 94, 0.18);
+}
+
 .quick-chip {
   white-space: nowrap;
   padding: 4px 8px;

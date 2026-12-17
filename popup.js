@@ -10,6 +10,7 @@ function mergeWithDefaults(saved) {
     device: { ...DEFAULT_CONFIG.device, ...(saved?.device || {}) },
     network: { ...DEFAULT_CONFIG.network, ...(saved?.network || {}) },
     proxy: { ...DEFAULT_CONFIG.proxy, ...(saved?.proxy || {}) },
+    savedLocations: Array.isArray(saved?.savedLocations) ? saved.savedLocations : [],
     excludedDomains: Array.isArray(saved?.excludedDomains) ? saved.excludedDomains : []
   };
 }
@@ -94,81 +95,38 @@ function updateCurrentSiteBar() {
   dotEl.classList.toggle('excluded', excluded);
 }
 
-function renderQuickScenarios() {
-  const container = $('quick-scenarios');
-  if (!container || !Array.isArray(QUICK_SCENARIOS)) return;
-  container.textContent = '';
-  for (const sc of QUICK_SCENARIOS) {
+function applySavedLocation(loc) {
+  config.gps.savedId = loc.id;
+  config.gps.lat = loc.lat;
+  config.gps.lng = loc.lng;
+  config.gps.accuracy = loc.accuracy ?? 12;
+  config.gps.altitude = loc.altitude ?? null;
+  config.gps.timeZone = loc.timeZone || estimateTimezoneFromCoords(loc.lat, loc.lng).timeZone;
+  config.gps.locale = loc.locale || estimateTimezoneFromCoords(loc.lat, loc.lng).locale;
+  config.gps.enabled = true;
+  syncUiFromConfig();
+  saveConfig(true);
+  setSaveStatus(`저장 위치 적용: ${loc.name} (${loc.lat.toFixed(4)}, ${loc.lng.toFixed(4)})`);
+}
+
+function renderQuickSavedBar() {
+  const bar = $('quick-saved-bar');
+  if (!bar) return;
+  const list = config.savedLocations || [];
+  bar.textContent = '';
+  if (list.length === 0) {
+    bar.classList.add('hidden');
+    return;
+  }
+  bar.classList.remove('hidden');
+  for (const loc of list) {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'quick-chip';
-    btn.textContent = sc.label;
-    btn.title = 'GPS + 기기 + 네트워크를 원클릭으로 한 번에 적용합니다';
-    btn.addEventListener('click', () => {
-      const gpsPreset = ENV_SPOOFER_PRESETS.gps.find((p) => p.id === sc.gpsPresetId);
-      const devPreset = ENV_SPOOFER_PRESETS.devices.find((p) => p.id === sc.devicePresetId);
-      const netPreset = ENV_SPOOFER_PRESETS.networks.find((p) => p.id === sc.networkPresetId);
-
-      if (gpsPreset) {
-        config.gps = {
-          ...config.gps,
-          enabled: true,
-          presetId: gpsPreset.id,
-          lat: gpsPreset.lat,
-          lng: gpsPreset.lng,
-          accuracy: gpsPreset.accuracy,
-          altitude: gpsPreset.altitude,
-          timeZone: gpsPreset.timeZone,
-          locale: gpsPreset.locale
-        };
-      }
-      if (devPreset) {
-        const useFrozen = Boolean(config.device.useSafariFrozenUa && devPreset.frozenUserAgent);
-        config.device = {
-          ...config.device,
-          enabled: true,
-          presetId: devPreset.id,
-          isIOS: Boolean(devPreset.isIOS),
-          userAgent: useFrozen ? devPreset.frozenUserAgent : devPreset.userAgent,
-          platform: devPreset.platform,
-          vendor: devPreset.vendor,
-          mobile: devPreset.mobile,
-          maxTouchPoints: devPreset.maxTouchPoints,
-          hardwareConcurrency: devPreset.hardwareConcurrency,
-          deviceMemory: devPreset.deviceMemory,
-          screenWidth: devPreset.screenWidth,
-          screenHeight: devPreset.screenHeight,
-          devicePixelRatio: devPreset.devicePixelRatio,
-          webglVendor: devPreset.webglVendor,
-          webglRenderer: devPreset.webglRenderer,
-          chUa: devPreset.chUa,
-          chFullVersionList: devPreset.chFullVersionList,
-          chPlatform: devPreset.chPlatform,
-          chPlatformVersion: devPreset.chPlatformVersion,
-          chModel: devPreset.chModel,
-          chArch: devPreset.chArch,
-          chBitness: devPreset.chBitness,
-          chMobile: devPreset.chMobile
-        };
-      }
-      if (netPreset) {
-        config.network = {
-          ...config.network,
-          enabled: true,
-          presetId: netPreset.id,
-          type: netPreset.type,
-          effectiveType: netPreset.effectiveType,
-          downlink: netPreset.downlink,
-          rtt: netPreset.rtt,
-          saveData: netPreset.saveData,
-          onLine: netPreset.onLine
-        };
-      }
-      syncUiFromConfig();
-      saveConfig(true);
-      setSaveStatus(`빠른 프로필 적용 완료: ${sc.label}`);
-    });
-    container.appendChild(btn);
+    btn.textContent = `⭐ ${loc.name}`;
+    btn.title = `${loc.lat.toFixed(4)}, ${loc.lng.toFixed(4)} (${loc.timeZone || ''})`;
+    btn.addEventListener('click', () => applySavedLocation(loc));
+    bar.appendChild(btn);
   }
 }
 
@@ -198,28 +156,50 @@ function populateTimezones() {
   }
 }
 
-function renderGpsPresets() {
-  const container = $('gps-presets');
-  container.innerHTML = '';
-  for (const preset of ENV_SPOOFER_PRESETS.gps) {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'chip' + (config.gps.presetId === preset.id ? ' selected' : '');
-    btn.textContent = preset.name;
-    btn.addEventListener('click', () => {
-      config.gps.presetId = preset.id;
-      config.gps.lat = preset.lat;
-      config.gps.lng = preset.lng;
-      config.gps.accuracy = preset.accuracy;
-      config.gps.altitude = preset.altitude;
-      config.gps.timeZone = preset.timeZone;
-      config.gps.locale = preset.locale;
-      config.gps.enabled = true;
+function renderSavedLocations() {
+  const container = $('gps-saved-list');
+  container.textContent = '';
+  const list = config.savedLocations || [];
+
+  if (list.length === 0) {
+    const empty = document.createElement('div');
+    empty.className = 'saved-empty';
+    empty.textContent = '저장된 위치가 없습니다. 지도에서 위치를 고르거나 좌표를 입력한 뒤 저장해 보세요.';
+    container.appendChild(empty);
+    renderQuickSavedBar();
+    return;
+  }
+
+  for (const loc of list) {
+    const chip = document.createElement('div');
+    chip.className = 'saved-chip' + (config.gps.savedId === loc.id ? ' selected' : '');
+
+    const applyBtn = document.createElement('button');
+    applyBtn.type = 'button';
+    applyBtn.className = 'saved-chip-apply';
+    applyBtn.textContent = loc.name;
+    applyBtn.title = `${loc.lat.toFixed(5)}, ${loc.lng.toFixed(5)}`;
+    applyBtn.addEventListener('click', () => applySavedLocation(loc));
+
+    const delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'saved-chip-del';
+    delBtn.textContent = '×';
+    delBtn.title = '저장 위치 삭제';
+    delBtn.addEventListener('click', () => {
+      config.savedLocations = config.savedLocations.filter((item) => item.id !== loc.id);
+      if (config.gps.savedId === loc.id) config.gps.savedId = '';
       syncUiFromConfig();
       saveConfig(true);
+      setSaveStatus(`"${loc.name}" 위치를 삭제했습니다`);
     });
-    container.appendChild(btn);
+
+    chip.appendChild(applyBtn);
+    chip.appendChild(delBtn);
+    container.appendChild(chip);
   }
+
+  renderQuickSavedBar();
 }
 
 function renderDevicePresets() {
@@ -328,7 +308,7 @@ function syncUiFromConfig() {
   $('gps-timezone').value = config.gps.timeZone || 'Asia/Seoul';
   $('gps-spoof-locale').checked = Boolean(config.gps.spoofLocale);
   updateMapPin(config.gps.lat, config.gps.lng);
-  renderGpsPresets();
+  renderSavedLocations();
 
   // Device
   $('device-enabled').checked = Boolean(config.device.enabled);
@@ -443,12 +423,46 @@ function bindEvents() {
       config.gps.lng = lng;
       config.gps.timeZone = estimated.timeZone;
       config.gps.locale = estimated.locale;
-      config.gps.presetId = 'custom';
+      config.gps.savedId = '';
       config.gps.enabled = true;
       syncUiFromConfig();
       saveConfig(true);
       setSaveStatus(`구글 지도 좌표 적용 완료: ${lat}, ${lng}`);
     });
+  });
+
+  // Save current GPS location to user's custom list
+  function saveCurrentLocation() {
+    const nameInput = $('gps-save-name');
+    const rawName = (nameInput.value || '').trim();
+    const lat = Number(config.gps.lat);
+    const lng = Number(config.gps.lng);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+      setSaveStatus('올바른 위도/경도를 먼저 입력해 주세요');
+      return;
+    }
+    const name = rawName || `위치 (${lat.toFixed(3)}, ${lng.toFixed(3)})`;
+    const newLoc = {
+      id: `loc_${Date.now()}`,
+      name,
+      lat: Number(lat.toFixed(6)),
+      lng: Number(lng.toFixed(6)),
+      accuracy: Number(config.gps.accuracy) || 12,
+      altitude: config.gps.altitude ?? null,
+      timeZone: config.gps.timeZone || estimateTimezoneFromCoords(lat, lng).timeZone,
+      locale: config.gps.locale || estimateTimezoneFromCoords(lat, lng).locale
+    };
+    config.savedLocations = [newLoc, ...(config.savedLocations || [])];
+    config.gps.savedId = newLoc.id;
+    nameInput.value = '';
+    syncUiFromConfig();
+    saveConfig(true);
+    setSaveStatus(`"${name}" 위치가 저장되었습니다 ⭐`);
+  }
+
+  $('btn-save-location').addEventListener('click', saveCurrentLocation);
+  $('gps-save-name').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') saveCurrentLocation();
   });
 
   // GPS
@@ -461,9 +475,9 @@ function bindEvents() {
     const val = parseFloat(e.target.value);
     if (!Number.isFinite(val)) return;
     config.gps.lat = Math.max(-90, Math.min(90, val));
-    config.gps.presetId = 'custom';
+    config.gps.savedId = '';
     updateMapPin(config.gps.lat, config.gps.lng);
-    renderGpsPresets();
+    renderSavedLocations();
     saveConfig();
   });
 
@@ -471,9 +485,9 @@ function bindEvents() {
     const val = parseFloat(e.target.value);
     if (!Number.isFinite(val)) return;
     config.gps.lng = Math.max(-180, Math.min(180, val));
-    config.gps.presetId = 'custom';
+    config.gps.savedId = '';
     updateMapPin(config.gps.lat, config.gps.lng);
-    renderGpsPresets();
+    renderSavedLocations();
     saveConfig();
   });
 
@@ -532,7 +546,7 @@ function bindEvents() {
     const estimated = estimateTimezoneFromCoords(config.gps.lat, config.gps.lng);
     config.gps.timeZone = estimated.timeZone;
     config.gps.locale = estimated.locale;
-    config.gps.presetId = 'custom';
+    config.gps.savedId = '';
     config.gps.enabled = true;
     syncUiFromConfig();
     saveConfig(true);
@@ -775,7 +789,6 @@ chrome.storage.onChanged.addListener((changes, area) => {
 
 document.addEventListener('DOMContentLoaded', () => {
   populateTimezones();
-  renderQuickScenarios();
   bindEvents();
 
   chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {

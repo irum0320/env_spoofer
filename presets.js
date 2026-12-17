@@ -1,18 +1,6 @@
-// Shared realistic presets and default configuration for EnvSpoofer v2.2 (2026 devices)
+// Shared realistic presets and default configuration for EnvSpoofer v2.4 (2026 devices)
 
 const ENV_SPOOFER_PRESETS = {
-  gps: [
-    { id: 'seoul', name: '서울 (강남)', lat: 37.4979, lng: 127.0276, accuracy: 12, altitude: 38, timeZone: 'Asia/Seoul', locale: 'ko-KR' },
-    { id: 'busan', name: '부산 (해운대)', lat: 35.1587, lng: 129.1604, accuracy: 15, altitude: 12, timeZone: 'Asia/Seoul', locale: 'ko-KR' },
-    { id: 'jeju', name: '제주 (제주시)', lat: 33.4996, lng: 126.5312, accuracy: 18, altitude: 25, timeZone: 'Asia/Seoul', locale: 'ko-KR' },
-    { id: 'tokyo', name: '도쿄 (시부야)', lat: 35.6595, lng: 139.7004, accuracy: 12, altitude: 35, timeZone: 'Asia/Tokyo', locale: 'ja-JP' },
-    { id: 'newyork', name: '뉴욕 (맨해튼)', lat: 40.7580, lng: -73.9855, accuracy: 12, altitude: 18, timeZone: 'America/New_York', locale: 'en-US' },
-    { id: 'sanfrancisco', name: '샌프란시스코', lat: 37.7749, lng: -122.4194, accuracy: 12, altitude: 20, timeZone: 'America/Los_Angeles', locale: 'en-US' },
-    { id: 'london', name: '런던 (웨스트민스터)', lat: 51.5007, lng: -0.1246, accuracy: 14, altitude: 11, timeZone: 'Europe/London', locale: 'en-GB' },
-    { id: 'paris', name: '파리 (에펠탑)', lat: 48.8584, lng: 2.2945, accuracy: 14, altitude: 33, timeZone: 'Europe/Paris', locale: 'fr-FR' },
-    { id: 'sydney', name: '시드니 (오페라하우스)', lat: -33.8568, lng: 151.2153, accuracy: 16, altitude: 15, timeZone: 'Australia/Sydney', locale: 'en-AU' }
-  ],
-
   timeZones: [
     { value: 'Asia/Seoul', label: 'Asia/Seoul (한국 UTC+9)', locale: 'ko-KR' },
     { value: 'Asia/Tokyo', label: 'Asia/Tokyo (일본 UTC+9)', locale: 'ja-JP' },
@@ -370,9 +358,9 @@ const ENV_SPOOFER_PRESETS = {
 const DEFAULT_CONFIG = {
   gps: {
     enabled: false,
-    presetId: 'seoul',
-    lat: 37.4979,
-    lng: 127.0276,
+    savedId: '',
+    lat: 37.5665,
+    lng: 126.9780,
     accuracy: 12,
     altitude: 38,
     speed: 0,
@@ -431,39 +419,9 @@ const DEFAULT_CONFIG = {
     bypassList: 'localhost,127.0.0.1',
     protectWebRtc: true
   },
+  savedLocations: [],
   excludedDomains: []
 };
-
-const QUICK_SCENARIOS = [
-  {
-    id: 'kr_iphone18_5g',
-    label: '🇰🇷 서울 · iPhone 18 Pro · 5G',
-    gpsPresetId: 'seoul',
-    devicePresetId: 'iphone18pro_ios27',
-    networkPresetId: '5g'
-  },
-  {
-    id: 'kr_galaxy26_5g',
-    label: '🇰🇷 서울 · Galaxy S26U · 5G',
-    gpsPresetId: 'seoul',
-    devicePresetId: 'galaxys26_kr_chrome',
-    networkPresetId: '5g'
-  },
-  {
-    id: 'us_iphone17_wifi',
-    label: '🇺🇸 뉴욕 · iPhone 17 Pro · Wi-Fi',
-    gpsPresetId: 'newyork',
-    devicePresetId: 'iphone17pro_ios27',
-    networkPresetId: 'wifi'
-  },
-  {
-    id: 'jp_iphone18_5g',
-    label: '🇯🇵 도쿄 · iPhone 18 Pro · 5G',
-    gpsPresetId: 'tokyo',
-    devicePresetId: 'iphone18pro_ios27',
-    networkPresetId: '5g'
-  }
-];
 
 function estimateTimezoneFromCoords(lat, lng) {
   if (lng >= 124 && lng <= 132 && lat >= 33 && lat <= 40) return { timeZone: 'Asia/Seoul', locale: 'ko-KR' };
@@ -511,7 +469,6 @@ function parseCoordsFromTextOrUrl(text) {
 if (typeof globalThis !== 'undefined') {
   globalThis.ENV_SPOOFER_PRESETS = ENV_SPOOFER_PRESETS;
   globalThis.DEFAULT_CONFIG = DEFAULT_CONFIG;
-  globalThis.QUICK_SCENARIOS = QUICK_SCENARIOS;
   globalThis.estimateTimezoneFromCoords = estimateTimezoneFromCoords;
   globalThis.parseCoordsFromTextOrUrl = parseCoordsFromTextOrUrl;
 }

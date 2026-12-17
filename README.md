@@ -1,14 +1,14 @@
-# EnvSpoofer v2.3 (Chrome Extension MV3)
+# EnvSpoofer v2.4 (Chrome Extension MV3)
 
-GPS 위치·시간대, 접속 기기(2026 최신 모델명·Client Hints·WebGL GPU·터치/미디어쿼리·모바일 해상도 창), 네트워크 환경(실제 속도 제한·오프라인 차단·프록시·WebRTC IP 보호), 도메인별 제외 및 원클릭 빠른 프로필을 지원하는 크롬 확장 프로그램입니다.
+GPS 위치(직접 지정·저장 + 구글 지도 선택)·시간대, 접속 기기(2026 최신 모델명·Client Hints·WebGL GPU·터치/미디어쿼리·모바일 해상도 창), 네트워크 환경(실제 속도 제한·오프라인 차단·프록시·WebRTC IP 보호), 도메인별 제외를 지원하는 크롬 확장 프로그램입니다.
 
 ## 주요 기능
 
-- **⚡ 원클릭 빠른 프로필 & 🛡️ 사이트별 제외**: 서울·뉴욕·도쿄 + iPhone/Galaxy + 5G/Wi-Fi 조합을 한 번에 적용하거나, 현재 열린 도메인만 위장 대상에서 즉시 제외/해제 가능
+- **⭐ 내 저장 위치 & 🛡️ 사이트별 제외**: 구글 지도 선택기나 좌표 입력으로 원하는 위치에 이름을 붙여 저장하고, 팝업 상단 즐겨찾기 바에서 원클릭 전환 (현재 사이트만 위장 제외 가능)
 
 1. **📍 GPS 위치 · 구글 지도 선택 · 시간대 · 언어**
-   - **구글 지도 정밀 위치 선택기 (`map-picker.html`)**: Google 일반지도 / 위성지도 / OpenStreetMap 타일, 장소 검색, 구글 지도 URL 붙여넣기, 클릭 핀 지정
-   - **열린 구글 지도 탭 좌표 원클릭 가져오기** + 주요 도시 프리셋
+   - **구글 지도 정밀 위치 선택기 (`map-picker.html`)**: Google 일반지도 / 위성지도 / OpenStreetMap 타일, 장소 검색, 구글 지도 URL 붙여넣기, 클릭 핀 지정 + 바로 즐겨찾기 저장
+   - **열린 구글 지도 탭 좌표 원클릭 가져오기** + 사용자 지정 저장 위치 관리(추가/선택/삭제)
    - `navigator.geolocation.getCurrentPosition` / `watchPosition` / `navigator.permissions` 위장
    - 고도(`altitude`), 이동 속도(`speed` m/s), 방향(`heading`), 미세 흔들림(`jitter`) 및 실시간 이동 시뮬레이션
    - **시간대(Timezone) 자동 위장**: `Intl.DateTimeFormat`, `Date.prototype.getTimezoneOffset()`, `Date` 로컬 메서드까지 서머타임(DST) 포함 자동 위장
