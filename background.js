@@ -28,7 +28,8 @@ function mergeWithDefaults(saved) {
     gps: { ...DEFAULT_CONFIG.gps, ...(saved?.gps || {}) },
     device: { ...DEFAULT_CONFIG.device, ...(saved?.device || {}) },
     network: { ...DEFAULT_CONFIG.network, ...(saved?.network || {}) },
-    proxy: { ...DEFAULT_CONFIG.proxy, ...(saved?.proxy || {}) }
+    proxy: { ...DEFAULT_CONFIG.proxy, ...(saved?.proxy || {}) },
+    excludedDomains: Array.isArray(saved?.excludedDomains) ? saved.excludedDomains : []
   };
 }
 
@@ -53,6 +54,20 @@ async function applyDnrRules(config) {
     ...DNR_OFFLINE_RULE_IDS
   ];
   const addRules = [];
+
+  const excludedDomains = Array.isArray(config.excludedDomains)
+    ? config.excludedDomains.map((d) => String(d).trim().toLowerCase()).filter(Boolean)
+    : [];
+  const excludedInitiators = [chrome.runtime.id, ...excludedDomains];
+
+  const baseCondition = {
+    urlFilter: '*',
+    resourceTypes: ALL_RESOURCE_TYPES,
+    excludedInitiatorDomains: excludedInitiators
+  };
+  if (excludedDomains.length > 0) {
+    baseCondition.excludedRequestDomains = excludedDomains;
+  }
 
   // 1. Device HTTP headers (User-Agent + Client Hints)
   const dev = config.device;
@@ -120,7 +135,7 @@ async function applyDnrRules(config) {
       id: DNR_DEVICE_RULE_ID,
       priority: 1,
       action: { type: 'modifyHeaders', requestHeaders },
-      condition: { urlFilter: '*', resourceTypes: ALL_RESOURCE_TYPES }
+      condition: { ...baseCondition }
     });
   }
 
@@ -140,23 +155,28 @@ async function applyDnrRules(config) {
           }
         ]
       },
-      condition: { urlFilter: '*', resourceTypes: ALL_RESOURCE_TYPES }
+      condition: { ...baseCondition }
     });
   }
 
-  // 3. Real Offline blocking at network stack level
+  // 3. Real Offline blocking at network stack level (excluding extension's own UI & excluded domains)
   const net = config.network;
   if (net?.enabled && !net.onLine && net.blockWhenOffline) {
     const schemes = ['http://', 'https://', 'ws://', 'wss://'];
     schemes.forEach((schemePrefix, idx) => {
+      const offlineCond = {
+        urlFilter: schemePrefix,
+        resourceTypes: ALL_RESOURCE_TYPES,
+        excludedInitiatorDomains: excludedInitiators
+      };
+      if (excludedDomains.length > 0) {
+        offlineCond.excludedRequestDomains = excludedDomains;
+      }
       addRules.push({
         id: DNR_OFFLINE_RULE_IDS[idx],
         priority: 10,
         action: { type: 'block' },
-        condition: {
-          urlFilter: schemePrefix,
-          resourceTypes: ALL_RESOURCE_TYPES
-        }
+        condition: offlineCond
       });
     });
   }

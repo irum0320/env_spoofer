@@ -25,8 +25,26 @@
   const origOrientationType = Object.getOwnPropertyDescriptor(ScreenOrientation.prototype, 'type')?.get;
   const origOrientationAngle = Object.getOwnPropertyDescriptor(ScreenOrientation.prototype, 'angle')?.get;
 
+  function isHostExcluded(cfg) {
+    if (!cfg || !Array.isArray(cfg.excludedDomains) || cfg.excludedDomains.length === 0) {
+      return false;
+    }
+    const host = (window.location?.hostname || '').toLowerCase();
+    if (!host) return false;
+    return cfg.excludedDomains.some((d) => {
+      const dom = String(d || '').trim().toLowerCase();
+      return dom && (host === dom || host.endsWith('.' + dom));
+    });
+  }
+
+  function activeCfg() {
+    if (!currentConfig || isHostExcluded(currentConfig)) return null;
+    return currentConfig;
+  }
+
   function applyTouchAndIosProps(cfg) {
-    const isMobile = Boolean(cfg?.device?.enabled && cfg.device.mobile);
+    const eff = cfg && !isHostExcluded(cfg) ? cfg : null;
+    const isMobile = Boolean(eff?.device?.enabled && eff.device.mobile);
     try {
       if (isMobile) {
         if (!('ontouchstart' in window)) {
@@ -101,6 +119,7 @@
   const origFetch = window.fetch?.bind(window);
   const origXhrOpen = XMLHttpRequest.prototype.open;
   const origXhrSend = XMLHttpRequest.prototype.send;
+  const origXhrAbort = XMLHttpRequest.prototype.abort;
 
   function defineGetter(target, prop, getter) {
     try {
@@ -175,66 +194,74 @@
   }
 
   defineGetter(navProto, 'userAgent', function () {
-    if (currentConfig?.device?.enabled && currentConfig.device.userAgent) {
-      return currentConfig.device.userAgent;
+    const cfg = activeCfg();
+    if (cfg?.device?.enabled && cfg.device.userAgent) {
+      return cfg.device.userAgent;
     }
     return origGetters.userAgent ? origGetters.userAgent.call(this) : '';
   });
 
   defineGetter(navProto, 'appVersion', function () {
-    if (currentConfig?.device?.enabled && currentConfig.device.userAgent) {
-      return currentConfig.device.userAgent.replace(/^Mozilla\//, '');
+    const cfg = activeCfg();
+    if (cfg?.device?.enabled && cfg.device.userAgent) {
+      return cfg.device.userAgent.replace(/^Mozilla\//, '');
     }
     return origGetters.appVersion ? origGetters.appVersion.call(this) : '';
   });
 
   defineGetter(navProto, 'platform', function () {
-    if (currentConfig?.device?.enabled && typeof currentConfig.device.platform === 'string') {
-      return currentConfig.device.platform;
+    const cfg = activeCfg();
+    if (cfg?.device?.enabled && typeof cfg.device.platform === 'string') {
+      return cfg.device.platform;
     }
     return origGetters.platform ? origGetters.platform.call(this) : '';
   });
 
   defineGetter(navProto, 'vendor', function () {
-    if (currentConfig?.device?.enabled && typeof currentConfig.device.vendor === 'string') {
-      return currentConfig.device.vendor;
+    const cfg = activeCfg();
+    if (cfg?.device?.enabled && typeof cfg.device.vendor === 'string') {
+      return cfg.device.vendor;
     }
     return origGetters.vendor ? origGetters.vendor.call(this) : '';
   });
 
   defineGetter(navProto, 'maxTouchPoints', function () {
-    if (currentConfig?.device?.enabled && typeof currentConfig.device.maxTouchPoints === 'number') {
-      return currentConfig.device.maxTouchPoints;
+    const cfg = activeCfg();
+    if (cfg?.device?.enabled && typeof cfg.device.maxTouchPoints === 'number') {
+      return cfg.device.maxTouchPoints;
     }
     return origGetters.maxTouchPoints ? origGetters.maxTouchPoints.call(this) : 0;
   });
 
   defineGetter(navProto, 'hardwareConcurrency', function () {
-    if (currentConfig?.device?.enabled && typeof currentConfig.device.hardwareConcurrency === 'number') {
-      return currentConfig.device.hardwareConcurrency;
+    const cfg = activeCfg();
+    if (cfg?.device?.enabled && typeof cfg.device.hardwareConcurrency === 'number') {
+      return cfg.device.hardwareConcurrency;
     }
     return origGetters.hardwareConcurrency ? origGetters.hardwareConcurrency.call(this) : 4;
   });
 
   defineGetter(navProto, 'deviceMemory', function () {
-    if (currentConfig?.device?.enabled) {
-      if (currentConfig.device.deviceMemory === null || currentConfig.device.deviceMemory === undefined) {
+    const cfg = activeCfg();
+    if (cfg?.device?.enabled) {
+      if (cfg.device.deviceMemory === null || cfg.device.deviceMemory === undefined) {
         return undefined;
       }
-      return Number(currentConfig.device.deviceMemory);
+      return Number(cfg.device.deviceMemory);
     }
     return origGetters.deviceMemory ? origGetters.deviceMemory.call(this) : undefined;
   });
 
   defineGetter(navProto, 'userAgentData', function () {
-    if (currentConfig?.device?.enabled) {
-      return buildUserAgentData(currentConfig.device);
+    const cfg = activeCfg();
+    if (cfg?.device?.enabled) {
+      return buildUserAgentData(cfg.device);
     }
     return origGetters.userAgentData ? origGetters.userAgentData.call(this) : undefined;
   });
 
   defineGetter(navProto, 'standalone', function () {
-    const dev = currentConfig?.device;
+    const dev = activeCfg()?.device;
     if (dev?.enabled && (dev.isIOS || /iPhone|iPad/i.test(dev.platform || ''))) {
       return false;
     }
@@ -245,7 +272,7 @@
   if (origMatchMedia) {
     window.matchMedia = function (query) {
       const mql = origMatchMedia(query);
-      const dev = currentConfig?.device;
+      const dev = activeCfg()?.device;
       if (!dev?.enabled || !dev.mobile || typeof query !== 'string') {
         return mql;
       }
@@ -273,14 +300,14 @@
   // Screen orientation consistency for mobile portrait devices
   if (typeof ScreenOrientation !== 'undefined' && ScreenOrientation.prototype) {
     defineGetter(ScreenOrientation.prototype, 'type', function () {
-      const dev = currentConfig?.device;
+      const dev = activeCfg()?.device;
       if (dev?.enabled && dev.spoofScreen && dev.mobile) {
         return Number(dev.screenHeight) >= Number(dev.screenWidth) ? 'portrait-primary' : 'landscape-primary';
       }
       return origOrientationType ? origOrientationType.call(this) : 'landscape-primary';
     });
     defineGetter(ScreenOrientation.prototype, 'angle', function () {
-      const dev = currentConfig?.device;
+      const dev = activeCfg()?.device;
       if (dev?.enabled && dev.spoofScreen && dev.mobile) {
         return 0;
       }
@@ -290,50 +317,57 @@
 
   // Screen & DPR
   defineGetter(screenProto, 'width', function () {
-    if (currentConfig?.device?.enabled && currentConfig.device.spoofScreen && currentConfig.device.screenWidth) {
-      return Number(currentConfig.device.screenWidth);
+    const dev = activeCfg()?.device;
+    if (dev?.enabled && dev.spoofScreen && dev.screenWidth) {
+      return Number(dev.screenWidth);
     }
     return origGetters.screenWidth ? origGetters.screenWidth.call(this) : 0;
   });
 
   defineGetter(screenProto, 'height', function () {
-    if (currentConfig?.device?.enabled && currentConfig.device.spoofScreen && currentConfig.device.screenHeight) {
-      return Number(currentConfig.device.screenHeight);
+    const dev = activeCfg()?.device;
+    if (dev?.enabled && dev.spoofScreen && dev.screenHeight) {
+      return Number(dev.screenHeight);
     }
     return origGetters.screenHeight ? origGetters.screenHeight.call(this) : 0;
   });
 
   defineGetter(screenProto, 'availWidth', function () {
-    if (currentConfig?.device?.enabled && currentConfig.device.spoofScreen && currentConfig.device.screenWidth) {
-      return Number(currentConfig.device.screenWidth);
+    const dev = activeCfg()?.device;
+    if (dev?.enabled && dev.spoofScreen && dev.screenWidth) {
+      return Number(dev.screenWidth);
     }
     return origGetters.availWidth ? origGetters.availWidth.call(this) : 0;
   });
 
   defineGetter(screenProto, 'availHeight', function () {
-    if (currentConfig?.device?.enabled && currentConfig.device.spoofScreen && currentConfig.device.screenHeight) {
-      return Number(currentConfig.device.screenHeight);
+    const dev = activeCfg()?.device;
+    if (dev?.enabled && dev.spoofScreen && dev.screenHeight) {
+      return Number(dev.screenHeight);
     }
     return origGetters.availHeight ? origGetters.availHeight.call(this) : 0;
   });
 
   defineGetter(window, 'outerWidth', function () {
-    if (currentConfig?.device?.enabled && currentConfig.device.spoofScreen && currentConfig.device.screenWidth) {
-      return Number(currentConfig.device.screenWidth);
+    const dev = activeCfg()?.device;
+    if (dev?.enabled && dev.spoofScreen && dev.screenWidth) {
+      return Number(dev.screenWidth);
     }
     return origGetters.outerWidth ? origGetters.outerWidth.call(window) : window.innerWidth;
   });
 
   defineGetter(window, 'outerHeight', function () {
-    if (currentConfig?.device?.enabled && currentConfig.device.spoofScreen && currentConfig.device.screenHeight) {
-      return Number(currentConfig.device.screenHeight);
+    const dev = activeCfg()?.device;
+    if (dev?.enabled && dev.spoofScreen && dev.screenHeight) {
+      return Number(dev.screenHeight);
     }
     return origGetters.outerHeight ? origGetters.outerHeight.call(window) : window.innerHeight;
   });
 
   defineGetter(window, 'devicePixelRatio', function () {
-    if (currentConfig?.device?.enabled && currentConfig.device.spoofScreen && currentConfig.device.devicePixelRatio) {
-      return Number(currentConfig.device.devicePixelRatio);
+    const dev = activeCfg()?.device;
+    if (dev?.enabled && dev.spoofScreen && dev.devicePixelRatio) {
+      return Number(dev.devicePixelRatio);
     }
     return origGetters.devicePixelRatio ? origGetters.devicePixelRatio.call(window) : origDprValue;
   });
@@ -343,12 +377,13 @@
     if (!Ctor || !Ctor.prototype || !Ctor.prototype.getParameter) return;
     const origGetParam = Ctor.prototype.getParameter;
     Ctor.prototype.getParameter = function (param) {
-      if (currentConfig?.device?.enabled && currentConfig.device.spoofWebgl) {
-        if (param === 0x9245 && currentConfig.device.webglVendor) {
-          return currentConfig.device.webglVendor;
+      const dev = activeCfg()?.device;
+      if (dev?.enabled && dev.spoofWebgl) {
+        if (param === 0x9245 && dev.webglVendor) {
+          return dev.webglVendor;
         }
-        if (param === 0x9246 && currentConfig.device.webglRenderer) {
-          return currentConfig.device.webglRenderer;
+        if (param === 0x9246 && dev.webglRenderer) {
+          return dev.webglRenderer;
         }
       }
       return origGetParam.call(this, param);
@@ -428,9 +463,10 @@
       Object.defineProperty(geoProto, 'getCurrentPosition', {
         value: function (success, error, options) {
           configReady.then(() => {
-            if (currentConfig?.gps?.enabled) {
+            const cfg = activeCfg();
+            if (cfg?.gps?.enabled) {
               if (typeof success === 'function') {
-                setTimeout(() => success(buildPosition(currentConfig.gps, 0)), 15);
+                setTimeout(() => success(buildPosition(cfg.gps, 0)), 15);
               }
             } else if (origGetCurrentPosition) {
               origGetCurrentPosition(success, error, options);
@@ -443,34 +479,41 @@
 
       Object.defineProperty(geoProto, 'watchPosition', {
         value: function (success, error, options) {
-          if (currentConfig?.gps?.enabled) {
-            const id = ++syntheticWatchSeq;
-            const startedAt = Date.now();
-            const entry = { success, startedAt, timer: null };
-            syntheticWatches.set(id, entry);
+          const id = ++syntheticWatchSeq;
+          const entry = { success, startedAt: Date.now(), timer: null, nativeId: null, cleared: false };
+          syntheticWatches.set(id, entry);
 
-            if (typeof success === 'function') {
-              setTimeout(() => {
-                if (syntheticWatches.has(id) && currentConfig?.gps?.enabled) {
-                  success(buildPosition(currentConfig.gps, 0));
-                }
-              }, 15);
+          configReady.then(() => {
+            if (entry.cleared || !syntheticWatches.has(id)) return;
+            const cfg = activeCfg();
+            if (cfg?.gps?.enabled) {
+              if (typeof success === 'function') {
+                setTimeout(() => {
+                  const latest = activeCfg();
+                  if (!entry.cleared && syntheticWatches.has(id) && latest?.gps?.enabled) {
+                    success(buildPosition(latest.gps, 0));
+                  }
+                }, 15);
 
-              entry.timer = setInterval(() => {
-                if (
-                  syntheticWatches.has(id) &&
-                  currentConfig?.gps?.enabled &&
-                  (currentConfig.gps.jitter || Number(currentConfig.gps.speed) > 0)
-                ) {
-                  const elapsed = (Date.now() - entry.startedAt) / 1000;
-                  success(buildPosition(currentConfig.gps, elapsed));
-                }
-              }, 2000);
+                entry.timer = setInterval(() => {
+                  const latest = activeCfg();
+                  if (
+                    !entry.cleared &&
+                    syntheticWatches.has(id) &&
+                    latest?.gps?.enabled &&
+                    (latest.gps.jitter || Number(latest.gps.speed) > 0)
+                  ) {
+                    const elapsed = (Date.now() - entry.startedAt) / 1000;
+                    success(buildPosition(latest.gps, elapsed));
+                  }
+                }, 2000);
+              }
+            } else if (origWatchPosition) {
+              entry.nativeId = origWatchPosition(success, error, options);
             }
-            return id;
-          }
+          });
 
-          return origWatchPosition ? origWatchPosition(success, error, options) : 0;
+          return id;
         },
         configurable: true,
         writable: true
@@ -480,7 +523,11 @@
         value: function (id) {
           if (syntheticWatches.has(id)) {
             const entry = syntheticWatches.get(id);
-            if (entry?.timer) clearInterval(entry.timer);
+            entry.cleared = true;
+            if (entry.timer) clearInterval(entry.timer);
+            if (entry.nativeId !== null && origClearWatch) {
+              origClearWatch(entry.nativeId);
+            }
             syntheticWatches.delete(id);
             return;
           }
@@ -497,7 +544,7 @@
       const permProto = Object.getPrototypeOf(navigator.permissions);
       Object.defineProperty(permProto, 'query', {
         value: function (desc) {
-          if (desc?.name === 'geolocation' && currentConfig?.gps?.enabled) {
+          if (desc?.name === 'geolocation' && activeCfg()?.gps?.enabled) {
             return Promise.resolve({
               name: 'geolocation',
               state: 'granted',
@@ -519,15 +566,17 @@
 
   // --- Locale Spoofing ---
   defineGetter(navProto, 'language', function () {
-    if (currentConfig?.gps?.enabled && currentConfig.gps.spoofLocale && currentConfig.gps.locale) {
-      return currentConfig.gps.locale;
+    const gps = activeCfg()?.gps;
+    if (gps?.enabled && gps.spoofLocale && gps.locale) {
+      return gps.locale;
     }
     return origGetters.language ? origGetters.language.call(this) : 'en-US';
   });
 
   defineGetter(navProto, 'languages', function () {
-    if (currentConfig?.gps?.enabled && currentConfig.gps.spoofLocale && currentConfig.gps.locale) {
-      const loc = currentConfig.gps.locale;
+    const gps = activeCfg()?.gps;
+    if (gps?.enabled && gps.spoofLocale && gps.locale) {
+      const loc = gps.locale;
       const base = loc.split('-')[0];
       const list = base && base !== loc ? [loc, base] : [loc];
       return Object.freeze(list);
@@ -537,8 +586,9 @@
 
   // --- Timezone Spoofing (DST-accurate via native Intl) ---
   function getActiveTimeZone() {
-    if (currentConfig?.gps?.enabled && currentConfig.gps.spoofTimezone && currentConfig.gps.timeZone) {
-      return currentConfig.gps.timeZone;
+    const gps = activeCfg()?.gps;
+    if (gps?.enabled && gps.spoofTimezone && gps.timeZone) {
+      return gps.timeZone;
     }
     return null;
   }
@@ -767,76 +817,76 @@
   const connectionListeners = new Set();
   let connectionOnChange = null;
 
-  function getSpoofedConnectionObj() {
-    const net = currentConfig?.network;
-    const obj = {
-      get type() {
-        return net?.type || 'wifi';
-      },
-      get effectiveType() {
-        return net?.effectiveType || '4g';
-      },
-      get downlink() {
-        return typeof net?.downlink === 'number' ? net.downlink : 10;
-      },
-      get downlinkMax() {
-        return net?.type === 'none' ? 0 : Infinity;
-      },
-      get rtt() {
-        return typeof net?.rtt === 'number' ? net.rtt : 50;
-      },
-      get saveData() {
-        return Boolean(net?.saveData);
-      },
-      get onchange() {
-        return connectionOnChange;
-      },
-      set onchange(fn) {
-        connectionOnChange = typeof fn === 'function' ? fn : null;
-      },
-      addEventListener(type, listener) {
-        if (type === 'change' && typeof listener === 'function') {
-          connectionListeners.add(listener);
-        }
-      },
-      removeEventListener(type, listener) {
-        if (type === 'change') {
-          connectionListeners.delete(listener);
-        }
-      },
-      dispatchEvent(event) {
-        if (event?.type === 'change') {
-          if (typeof connectionOnChange === 'function') {
-            try {
-              connectionOnChange.call(obj, event);
-            } catch (_e) {}
-          }
-          for (const fn of connectionListeners) {
-            try {
-              fn.call(obj, event);
-            } catch (_e) {}
-          }
-        }
-        return true;
+  // Singleton object so `navigator.connection === navigator.connection` stays true
+  const spoofedConnectionObj = {
+    get type() {
+      return activeCfg()?.network?.type || 'wifi';
+    },
+    get effectiveType() {
+      return activeCfg()?.network?.effectiveType || '4g';
+    },
+    get downlink() {
+      const dl = activeCfg()?.network?.downlink;
+      return typeof dl === 'number' ? dl : 10;
+    },
+    get downlinkMax() {
+      return activeCfg()?.network?.type === 'none' ? 0 : Infinity;
+    },
+    get rtt() {
+      const rtt = activeCfg()?.network?.rtt;
+      return typeof rtt === 'number' ? rtt : 50;
+    },
+    get saveData() {
+      return Boolean(activeCfg()?.network?.saveData);
+    },
+    get onchange() {
+      return connectionOnChange;
+    },
+    set onchange(fn) {
+      connectionOnChange = typeof fn === 'function' ? fn : null;
+    },
+    addEventListener(type, listener) {
+      if (type === 'change' && typeof listener === 'function') {
+        connectionListeners.add(listener);
       }
-    };
-    return obj;
-  }
+    },
+    removeEventListener(type, listener) {
+      if (type === 'change') {
+        connectionListeners.delete(listener);
+      }
+    },
+    dispatchEvent(event) {
+      if (event?.type === 'change') {
+        if (typeof connectionOnChange === 'function') {
+          try {
+            connectionOnChange.call(spoofedConnectionObj, event);
+          } catch (_e) {}
+        }
+        for (const fn of connectionListeners) {
+          try {
+            fn.call(spoofedConnectionObj, event);
+          } catch (_e) {}
+        }
+      }
+      return true;
+    }
+  };
 
   function fireConnectionChange() {
-    getSpoofedConnectionObj().dispatchEvent(new Event('change'));
+    spoofedConnectionObj.dispatchEvent(new Event('change'));
   }
 
   defineGetter(navProto, 'onLine', function () {
-    if (currentConfig?.network?.enabled) {
-      return Boolean(currentConfig.network.onLine);
+    const net = activeCfg()?.network;
+    if (net?.enabled) {
+      return Boolean(net.onLine);
     }
     return origGetters.onLine ? origGetters.onLine.call(this) : true;
   });
 
   defineGetter(navProto, 'connection', function () {
-    if (currentConfig?.network?.enabled) {
-      return getSpoofedConnectionObj();
+    if (activeCfg()?.network?.enabled) {
+      return spoofedConnectionObj;
     }
     return origGetters.connection ? origGetters.connection.call(this) : undefined;
   });
@@ -845,10 +895,12 @@
     return new Promise((resolve) => setTimeout(resolve, ms));
   }
 
+  const NULL_BODY_STATUSES = new Set([101, 204, 205, 304]);
+
   // Real fetch() latency & bandwidth throttling
   if (origFetch) {
     window.fetch = async function (...args) {
-      const net = currentConfig?.network;
+      const net = activeCfg()?.network;
       if (!net?.enabled || !net.realThrottle) {
         return origFetch(...args);
       }
@@ -866,23 +918,34 @@
 
       const response = await origFetch(...args);
 
-      // Throttle download stream bandwidth for slower links (< 25 Mbps)
+      // Skip null-body / opaque responses so Response construction never throws
+      const canThrottleBody =
+        response.body &&
+        typeof ReadableStream === 'function' &&
+        response.type !== 'opaque' &&
+        response.type !== 'opaqueredirect' &&
+        !NULL_BODY_STATUSES.has(response.status);
+
       const downlink = Number(net.downlink);
-      if (downlink > 0 && downlink < 25 && response.body && typeof ReadableStream === 'function') {
+      if (downlink > 0 && downlink < 25 && canThrottleBody) {
         const bytesPerSec = (downlink * 1000000) / 8;
         const reader = response.body.getReader();
         const throttledStream = new ReadableStream({
           async pull(controller) {
-            const { done, value } = await reader.read();
-            if (done) {
-              controller.close();
-              return;
+            try {
+              const { done, value } = await reader.read();
+              if (done) {
+                controller.close();
+                return;
+              }
+              if (value && value.byteLength > 0) {
+                const delayMs = Math.min(4000, Math.round((value.byteLength / bytesPerSec) * 1000));
+                if (delayMs > 5) await sleep(delayMs);
+              }
+              controller.enqueue(value);
+            } catch (err) {
+              controller.error(err);
             }
-            if (value && value.byteLength > 0) {
-              const delayMs = Math.min(4000, Math.round((value.byteLength / bytesPerSec) * 1000));
-              if (delayMs > 5) await sleep(delayMs);
-            }
-            controller.enqueue(value);
           },
           cancel(reason) {
             return reader.cancel(reason);
@@ -905,20 +968,36 @@
     };
   }
 
-  // Real XMLHttpRequest latency & offline simulation
+  // Real XMLHttpRequest latency, offline simulation & safe abort cancellation
   XMLHttpRequest.prototype.open = function (method, url, async = true, user, password) {
     this.__envSpooferAsync = async !== false;
+    this.__envSpooferAborted = false;
+    if (this.__envSpooferTimer) {
+      clearTimeout(this.__envSpooferTimer);
+      this.__envSpooferTimer = null;
+    }
     return origXhrOpen.call(this, method, url, async, user, password);
   };
 
+  XMLHttpRequest.prototype.abort = function () {
+    this.__envSpooferAborted = true;
+    if (this.__envSpooferTimer) {
+      clearTimeout(this.__envSpooferTimer);
+      this.__envSpooferTimer = null;
+    }
+    return origXhrAbort.call(this);
+  };
+
   XMLHttpRequest.prototype.send = function (...args) {
-    const net = currentConfig?.network;
+    const net = activeCfg()?.network;
     if (!net?.enabled || !net.realThrottle || !this.__envSpooferAsync) {
       return origXhrSend.apply(this, args);
     }
 
     if (!net.onLine) {
-      setTimeout(() => {
+      this.__envSpooferTimer = setTimeout(() => {
+        this.__envSpooferTimer = null;
+        if (this.__envSpooferAborted) return;
         try {
           this.dispatchEvent(new ProgressEvent('error'));
           this.dispatchEvent(new ProgressEvent('loadend'));
@@ -930,7 +1009,9 @@
     const rtt = Math.max(0, Number(net.rtt) || 0);
     if (rtt > 0) {
       const jittered = Math.round(rtt * (0.85 + Math.random() * 0.3));
-      setTimeout(() => {
+      this.__envSpooferTimer = setTimeout(() => {
+        this.__envSpooferTimer = null;
+        if (this.__envSpooferAborted) return;
         try {
           origXhrSend.apply(this, args);
         } catch (_e) {}
@@ -945,8 +1026,9 @@
   // 5. Config Sync From Isolated Content Script
   // =========================================================
   window.addEventListener(EVENT_CONFIG, (event) => {
-    const prevOnline = currentConfig?.network?.enabled ? Boolean(currentConfig.network.onLine) : true;
-    const prevNetEnabled = Boolean(currentConfig?.network?.enabled);
+    const prevEff = activeCfg();
+    const prevOnline = prevEff?.network?.enabled ? Boolean(prevEff.network.onLine) : true;
+    const prevNetEnabled = Boolean(prevEff?.network?.enabled);
 
     try {
       currentConfig = event.detail ? JSON.parse(event.detail) : null;
@@ -956,10 +1038,11 @@
 
     // Update synchronous sessionStorage cache for 0ms startup on next load
     try {
+      const eff = activeCfg();
       const anyActive = Boolean(
-        currentConfig?.gps?.enabled ||
-        currentConfig?.device?.enabled ||
-        currentConfig?.network?.enabled
+        eff?.gps?.enabled ||
+        eff?.device?.enabled ||
+        eff?.network?.enabled
       );
       if (anyActive) {
         window.sessionStorage?.setItem(CACHE_KEY, JSON.stringify(currentConfig));
@@ -972,9 +1055,11 @@
     resolveReady(currentConfig);
 
     // Notify active geolocation watchers when coordinates update
-    if (currentConfig?.gps?.enabled && syntheticWatches.size > 0) {
-      const pos = buildPosition(currentConfig.gps, 0);
+    const nextEff = activeCfg();
+    if (nextEff?.gps?.enabled && syntheticWatches.size > 0) {
+      const pos = buildPosition(nextEff.gps, 0);
       for (const entry of syntheticWatches.values()) {
+        if (entry.cleared || entry.nativeId !== null) continue;
         entry.startedAt = Date.now();
         if (typeof entry.success === 'function') {
           try {
@@ -985,8 +1070,8 @@
     }
 
     // Notify network change listeners & online/offline window events
-    const nextNetEnabled = Boolean(currentConfig?.network?.enabled);
-    const nextOnline = nextNetEnabled ? Boolean(currentConfig.network.onLine) : true;
+    const nextNetEnabled = Boolean(nextEff?.network?.enabled);
+    const nextOnline = nextNetEnabled ? Boolean(nextEff.network.onLine) : true;
 
     if (nextNetEnabled || prevNetEnabled) {
       fireConnectionChange();

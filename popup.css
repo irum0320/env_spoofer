@@ -156,6 +156,105 @@ body {
   border-color: rgba(16, 185, 129, 0.45);
 }
 
+/* Current Site Whitelist Bar */
+.site-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 14px;
+  background: #0b1324;
+  border-bottom: 1px solid var(--border);
+}
+
+.site-info {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.site-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--green);
+  flex-shrink: 0;
+}
+
+.site-dot.excluded {
+  background: #f59e0b;
+}
+
+.site-host {
+  font-size: 11px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.site-btn {
+  padding: 3px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 10.5px;
+  font-weight: 600;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: all 0.15s;
+}
+
+.site-btn:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: var(--surface-hover);
+}
+
+.site-btn.excluded {
+  border-color: rgba(245, 158, 11, 0.55);
+  background: rgba(245, 158, 11, 0.14);
+  color: #fcd34d;
+}
+
+.site-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* Quick Scenarios Strip */
+.quick-bar {
+  display: flex;
+  gap: 5px;
+  padding: 6px 14px 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.quick-bar::-webkit-scrollbar {
+  display: none;
+}
+
+.quick-chip {
+  white-space: nowrap;
+  padding: 4px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: #cbd5e1;
+  font-size: 10.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.quick-chip:hover {
+  border-color: var(--accent);
+  color: #ffffff;
+  background: rgba(59, 130, 246, 0.18);
+}
+
 /* Tabs */
 .tabs {
   display: grid;

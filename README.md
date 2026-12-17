@@ -1,8 +1,10 @@
-# EnvSpoofer v2.1 (Chrome Extension MV3)
+# EnvSpoofer v2.3 (Chrome Extension MV3)
 
-GPS 위치·시간대, 접속 기기(2026 최신 모델명·Client Hints·WebGL GPU·터치/미디어쿼리), 네트워크 환경(실제 속도 제한·오프라인 차단·프록시·WebRTC IP 보호)을 자유롭게 변경할 수 있는 크롬 확장 프로그램입니다.
+GPS 위치·시간대, 접속 기기(2026 최신 모델명·Client Hints·WebGL GPU·터치/미디어쿼리·모바일 해상도 창), 네트워크 환경(실제 속도 제한·오프라인 차단·프록시·WebRTC IP 보호), 도메인별 제외 및 원클릭 빠른 프로필을 지원하는 크롬 확장 프로그램입니다.
 
 ## 주요 기능
+
+- **⚡ 원클릭 빠른 프로필 & 🛡️ 사이트별 제외**: 서울·뉴욕·도쿄 + iPhone/Galaxy + 5G/Wi-Fi 조합을 한 번에 적용하거나, 현재 열린 도메인만 위장 대상에서 즉시 제외/해제 가능
 
 1. **📍 GPS 위치 · 구글 지도 선택 · 시간대 · 언어**
    - **구글 지도 정밀 위치 선택기 (`map-picker.html`)**: Google 일반지도 / 위성지도 / OpenStreetMap 타일, 장소 검색, 구글 지도 URL 붙여넣기, 클릭 핀 지정

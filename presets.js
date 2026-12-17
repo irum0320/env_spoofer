@@ -430,10 +430,88 @@ const DEFAULT_CONFIG = {
     port: 8080,
     bypassList: 'localhost,127.0.0.1',
     protectWebRtc: true
-  }
+  },
+  excludedDomains: []
 };
+
+const QUICK_SCENARIOS = [
+  {
+    id: 'kr_iphone18_5g',
+    label: '🇰🇷 서울 · iPhone 18 Pro · 5G',
+    gpsPresetId: 'seoul',
+    devicePresetId: 'iphone18pro_ios27',
+    networkPresetId: '5g'
+  },
+  {
+    id: 'kr_galaxy26_5g',
+    label: '🇰🇷 서울 · Galaxy S26U · 5G',
+    gpsPresetId: 'seoul',
+    devicePresetId: 'galaxys26_kr_chrome',
+    networkPresetId: '5g'
+  },
+  {
+    id: 'us_iphone17_wifi',
+    label: '🇺🇸 뉴욕 · iPhone 17 Pro · Wi-Fi',
+    gpsPresetId: 'newyork',
+    devicePresetId: 'iphone17pro_ios27',
+    networkPresetId: 'wifi'
+  },
+  {
+    id: 'jp_iphone18_5g',
+    label: '🇯🇵 도쿄 · iPhone 18 Pro · 5G',
+    gpsPresetId: 'tokyo',
+    devicePresetId: 'iphone18pro_ios27',
+    networkPresetId: '5g'
+  }
+];
+
+function estimateTimezoneFromCoords(lat, lng) {
+  if (lng >= 124 && lng <= 132 && lat >= 33 && lat <= 40) return { timeZone: 'Asia/Seoul', locale: 'ko-KR' };
+  if (lng > 132 && lng <= 146 && lat >= 30 && lat <= 46) return { timeZone: 'Asia/Tokyo', locale: 'ja-JP' };
+  if (lng >= 98 && lng <= 115 && lat >= -10 && lat <= 20) return { timeZone: 'Asia/Singapore', locale: 'en-SG' };
+  if (lng >= 112 && lng <= 155 && lat <= -10) return { timeZone: 'Australia/Sydney', locale: 'en-AU' };
+  if (lng >= -10 && lng <= 2 && lat >= 49 && lat <= 60) return { timeZone: 'Europe/London', locale: 'en-GB' };
+  if (lng > 2 && lng <= 16 && lat >= 42 && lat <= 55) return { timeZone: 'Europe/Paris', locale: 'fr-FR' };
+  if (lng >= -85 && lng <= -65 && lat >= 24 && lat <= 50) return { timeZone: 'America/New_York', locale: 'en-US' };
+  if (lng >= -130 && lng <= -105 && lat >= 24 && lat <= 50) return { timeZone: 'America/Los_Angeles', locale: 'en-US' };
+  // Longitude-based fallback so clicking anywhere on Earth gets a reasonable timezone
+  const offsetHour = Math.round(lng / 15);
+  if (offsetHour >= 8 && offsetHour <= 10) return { timeZone: 'Asia/Seoul', locale: 'ko-KR' };
+  if (offsetHour >= 1 && offsetHour <= 3) return { timeZone: 'Europe/Paris', locale: 'fr-FR' };
+  if (offsetHour <= -4 && offsetHour >= -6) return { timeZone: 'America/New_York', locale: 'en-US' };
+  if (offsetHour <= -7 && offsetHour >= -9) return { timeZone: 'America/Los_Angeles', locale: 'en-US' };
+  return { timeZone: 'UTC', locale: 'en-US' };
+}
+
+function parseCoordsFromTextOrUrl(text) {
+  const s = (text || '').trim();
+  const pinMatch = s.match(/!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/);
+  if (pinMatch) {
+    return { lat: parseFloat(pinMatch[1]), lng: parseFloat(pinMatch[2]) };
+  }
+  const atMatch = s.match(/@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/);
+  if (atMatch) {
+    return { lat: parseFloat(atMatch[1]), lng: parseFloat(atMatch[2]) };
+  }
+  const qMatch = s.match(/[?&](?:q|ll)=(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/);
+  if (qMatch) {
+    return { lat: parseFloat(qMatch[1]), lng: parseFloat(qMatch[2]) };
+  }
+  const plainMatch = s.match(/^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/);
+  if (plainMatch) {
+    const lat = parseFloat(plainMatch[1]);
+    const lng = parseFloat(plainMatch[2]);
+    if (lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180) {
+      return { lat, lng };
+    }
+  }
+  return null;
+}
 
 if (typeof globalThis !== 'undefined') {
   globalThis.ENV_SPOOFER_PRESETS = ENV_SPOOFER_PRESETS;
   globalThis.DEFAULT_CONFIG = DEFAULT_CONFIG;
+  globalThis.QUICK_SCENARIOS = QUICK_SCENARIOS;
+  globalThis.estimateTimezoneFromCoords = estimateTimezoneFromCoords;
+  globalThis.parseCoordsFromTextOrUrl = parseCoordsFromTextOrUrl;
 }

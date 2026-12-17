@@ -65,42 +65,6 @@ function getTileUrl(layer, z, tx, ty) {
   return `https://mt${sub}.google.com/vt/lyrs=m&hl=ko&x=${tx}&y=${ty}&z=${z}`;
 }
 
-function estimateTimezone(lat, lng) {
-  if (lng >= 124 && lng <= 132 && lat >= 33 && lat <= 40) return { timeZone: 'Asia/Seoul', locale: 'ko-KR' };
-  if (lng > 132 && lng <= 146 && lat >= 30 && lat <= 46) return { timeZone: 'Asia/Tokyo', locale: 'ja-JP' };
-  if (lng >= 98 && lng <= 115 && lat >= -10 && lat <= 20) return { timeZone: 'Asia/Singapore', locale: 'en-SG' };
-  if (lng >= 112 && lng <= 155 && lat <= -10) return { timeZone: 'Australia/Sydney', locale: 'en-AU' };
-  if (lng >= -10 && lng <= 2 && lat >= 49 && lat <= 60) return { timeZone: 'Europe/London', locale: 'en-GB' };
-  if (lng > 2 && lng <= 16 && lat >= 42 && lat <= 55) return { timeZone: 'Europe/Paris', locale: 'fr-FR' };
-  if (lng >= -85 && lng <= -65 && lat >= 24 && lat <= 50) return { timeZone: 'America/New_York', locale: 'en-US' };
-  if (lng >= -130 && lng <= -105 && lat >= 24 && lat <= 50) return { timeZone: 'America/Los_Angeles', locale: 'en-US' };
-  return { timeZone: 'UTC', locale: 'en-US' };
-}
-
-function parseCoordsFromTextOrUrl(text) {
-  const s = (text || '').trim();
-  // Google Maps !3dLAT!4dLNG (exact pin coordinate)
-  const pinMatch = s.match(/!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/);
-  if (pinMatch) {
-    return { lat: parseFloat(pinMatch[1]), lng: parseFloat(pinMatch[2]) };
-  }
-  // Google Maps @LAT,LNG
-  const atMatch = s.match(/@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/);
-  if (atMatch) {
-    return { lat: parseFloat(atMatch[1]), lng: parseFloat(atMatch[2]) };
-  }
-  // Direct "lat, lng" input
-  const plainMatch = s.match(/^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/);
-  if (plainMatch) {
-    const lat = parseFloat(plainMatch[1]);
-    const lng = parseFloat(plainMatch[2]);
-    if (lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180) {
-      return { lat, lng };
-    }
-  }
-  return null;
-}
-
 function renderMap() {
   const stage = $('map-stage');
   const layerEl = $('tile-layer');
@@ -161,7 +125,7 @@ function renderMap() {
   // Update labels
   $('zoom-level').textContent = String(z);
   $('selected-coords').textContent = `${state.pinLat.toFixed(6)}, ${state.pinLng.toFixed(6)}`;
-  const tz = estimateTimezone(state.pinLat, state.pinLng);
+  const tz = estimateTimezoneFromCoords(state.pinLat, state.pinLng);
   $('selected-tz').textContent = tz.timeZone;
 }
 
@@ -223,15 +187,19 @@ async function runSearch() {
       return;
     }
 
-    resultsEl.innerHTML = '';
+    resultsEl.textContent = '';
     for (const item of items) {
       const div = document.createElement('div');
       div.className = 'search-item';
       const parts = (item.display_name || '').split(',');
-      div.innerHTML = `
-        <div class="search-item-title">${parts[0] || item.display_name}</div>
-        <div class="search-item-sub">${parts.slice(1).join(',').trim()}</div>
-      `;
+      const titleEl = document.createElement('div');
+      titleEl.className = 'search-item-title';
+      titleEl.textContent = parts[0] || item.display_name || '';
+      const subEl = document.createElement('div');
+      subEl.className = 'search-item-sub';
+      subEl.textContent = parts.slice(1).join(',').trim();
+      div.appendChild(titleEl);
+      div.appendChild(subEl);
       div.addEventListener('click', () => {
         const lat = parseFloat(item.lat);
         const lng = parseFloat(item.lon);
@@ -246,7 +214,14 @@ async function runSearch() {
       resultsEl.appendChild(div);
     }
   } catch (err) {
-    resultsEl.innerHTML = `<div class="search-item"><div class="search-item-title">검색 실패: ${err.message}</div></div>`;
+    resultsEl.textContent = '';
+    const errDiv = document.createElement('div');
+    errDiv.className = 'search-item';
+    const errTitle = document.createElement('div');
+    errTitle.className = 'search-item-title';
+    errTitle.textContent = `검색 실패: ${err.message}`;
+    errDiv.appendChild(errTitle);
+    resultsEl.appendChild(errDiv);
   }
 }
 
@@ -335,7 +310,7 @@ function bindEvents() {
   $('btn-apply').addEventListener('click', () => {
     chrome.storage.local.get(STORAGE_KEY, (res) => {
       const saved = res[STORAGE_KEY] || {};
-      const tz = estimateTimezone(state.pinLat, state.pinLng);
+      const tz = estimateTimezoneFromCoords(state.pinLat, state.pinLng);
       const merged = {
         gps: {
           ...DEFAULT_CONFIG.gps,
@@ -349,7 +324,8 @@ function bindEvents() {
         },
         device: { ...DEFAULT_CONFIG.device, ...(saved.device || {}) },
         network: { ...DEFAULT_CONFIG.network, ...(saved.network || {}) },
-        proxy: { ...DEFAULT_CONFIG.proxy, ...(saved.proxy || {}) }
+        proxy: { ...DEFAULT_CONFIG.proxy, ...(saved.proxy || {}) },
+        excludedDomains: Array.isArray(saved.excludedDomains) ? saved.excludedDomains : []
       };
 
       chrome.storage.local.set({ [STORAGE_KEY]: merged }, () => {

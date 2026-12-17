@@ -2,13 +2,15 @@ const STORAGE_KEY = 'envSpooferConfig';
 
 let config = structuredClone(DEFAULT_CONFIG);
 let saveTimer = null;
+let activeTabHost = '';
 
 function mergeWithDefaults(saved) {
   return {
     gps: { ...DEFAULT_CONFIG.gps, ...(saved?.gps || {}) },
     device: { ...DEFAULT_CONFIG.device, ...(saved?.device || {}) },
     network: { ...DEFAULT_CONFIG.network, ...(saved?.network || {}) },
-    proxy: { ...DEFAULT_CONFIG.proxy, ...(saved?.proxy || {}) }
+    proxy: { ...DEFAULT_CONFIG.proxy, ...(saved?.proxy || {}) },
+    excludedDomains: Array.isArray(saved?.excludedDomains) ? saved.excludedDomains : []
   };
 }
 
@@ -54,19 +56,120 @@ function updateStatusPills() {
   setPill('pill-device', '기기', devOn);
   setPill('pill-network', '네트워크', netOn);
   setPill('pill-proxy', '프록시', proxyOn);
+  updateCurrentSiteBar();
 }
 
-function estimateTimezoneFromCoords(lat, lng) {
-  // Simple nearest-major-region estimation when user clicks arbitrary map point
-  if (lng >= 124 && lng <= 132 && lat >= 33 && lat <= 40) return { timeZone: 'Asia/Seoul', locale: 'ko-KR' };
-  if (lng > 132 && lng <= 146 && lat >= 30 && lat <= 46) return { timeZone: 'Asia/Tokyo', locale: 'ja-JP' };
-  if (lng >= 98 && lng <= 115 && lat >= -10 && lat <= 20) return { timeZone: 'Asia/Singapore', locale: 'en-SG' };
-  if (lng >= 112 && lng <= 155 && lat <= -10) return { timeZone: 'Australia/Sydney', locale: 'en-AU' };
-  if (lng >= -10 && lng <= 2 && lat >= 49 && lat <= 60) return { timeZone: 'Europe/London', locale: 'en-GB' };
-  if (lng > 2 && lng <= 16 && lat >= 42 && lat <= 55) return { timeZone: 'Europe/Paris', locale: 'fr-FR' };
-  if (lng >= -85 && lng <= -65 && lat >= 24 && lat <= 50) return { timeZone: 'America/New_York', locale: 'en-US' };
-  if (lng >= -130 && lng <= -105 && lat >= 24 && lat <= 50) return { timeZone: 'America/Los_Angeles', locale: 'en-US' };
-  return { timeZone: 'UTC', locale: 'en-US' };
+function isHostInExcludedList(host) {
+  if (!host || !Array.isArray(config.excludedDomains)) return false;
+  const h = host.toLowerCase();
+  return config.excludedDomains.some((d) => {
+    const dom = String(d).trim().toLowerCase();
+    return dom && (h === dom || h.endsWith('.' + dom));
+  });
+}
+
+function updateCurrentSiteBar() {
+  const hostEl = $('current-site-host');
+  const btnEl = $('btn-toggle-site');
+  const dotEl = $('site-dot');
+  if (!hostEl || !btnEl || !dotEl) return;
+
+  if (!activeTabHost) {
+    hostEl.textContent = '일반 웹페이지 탭이 아닙니다';
+    btnEl.textContent = '이 사이트 제외';
+    btnEl.disabled = true;
+    btnEl.classList.remove('excluded');
+    dotEl.classList.remove('excluded');
+    return;
+  }
+
+  const excluded = isHostInExcludedList(activeTabHost);
+  const count = config.excludedDomains.length;
+  hostEl.textContent = excluded
+    ? `${activeTabHost} (위장 제외됨)`
+    : `${activeTabHost}${count > 0 ? ` · 제외 ${count}곳` : ''}`;
+  btnEl.textContent = excluded ? '제외 해제' : '이 사이트 제외';
+  btnEl.disabled = false;
+  btnEl.classList.toggle('excluded', excluded);
+  dotEl.classList.toggle('excluded', excluded);
+}
+
+function renderQuickScenarios() {
+  const container = $('quick-scenarios');
+  if (!container || !Array.isArray(QUICK_SCENARIOS)) return;
+  container.textContent = '';
+  for (const sc of QUICK_SCENARIOS) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'quick-chip';
+    btn.textContent = sc.label;
+    btn.title = 'GPS + 기기 + 네트워크를 원클릭으로 한 번에 적용합니다';
+    btn.addEventListener('click', () => {
+      const gpsPreset = ENV_SPOOFER_PRESETS.gps.find((p) => p.id === sc.gpsPresetId);
+      const devPreset = ENV_SPOOFER_PRESETS.devices.find((p) => p.id === sc.devicePresetId);
+      const netPreset = ENV_SPOOFER_PRESETS.networks.find((p) => p.id === sc.networkPresetId);
+
+      if (gpsPreset) {
+        config.gps = {
+          ...config.gps,
+          enabled: true,
+          presetId: gpsPreset.id,
+          lat: gpsPreset.lat,
+          lng: gpsPreset.lng,
+          accuracy: gpsPreset.accuracy,
+          altitude: gpsPreset.altitude,
+          timeZone: gpsPreset.timeZone,
+          locale: gpsPreset.locale
+        };
+      }
+      if (devPreset) {
+        const useFrozen = Boolean(config.device.useSafariFrozenUa && devPreset.frozenUserAgent);
+        config.device = {
+          ...config.device,
+          enabled: true,
+          presetId: devPreset.id,
+          isIOS: Boolean(devPreset.isIOS),
+          userAgent: useFrozen ? devPreset.frozenUserAgent : devPreset.userAgent,
+          platform: devPreset.platform,
+          vendor: devPreset.vendor,
+          mobile: devPreset.mobile,
+          maxTouchPoints: devPreset.maxTouchPoints,
+          hardwareConcurrency: devPreset.hardwareConcurrency,
+          deviceMemory: devPreset.deviceMemory,
+          screenWidth: devPreset.screenWidth,
+          screenHeight: devPreset.screenHeight,
+          devicePixelRatio: devPreset.devicePixelRatio,
+          webglVendor: devPreset.webglVendor,
+          webglRenderer: devPreset.webglRenderer,
+          chUa: devPreset.chUa,
+          chFullVersionList: devPreset.chFullVersionList,
+          chPlatform: devPreset.chPlatform,
+          chPlatformVersion: devPreset.chPlatformVersion,
+          chModel: devPreset.chModel,
+          chArch: devPreset.chArch,
+          chBitness: devPreset.chBitness,
+          chMobile: devPreset.chMobile
+        };
+      }
+      if (netPreset) {
+        config.network = {
+          ...config.network,
+          enabled: true,
+          presetId: netPreset.id,
+          type: netPreset.type,
+          effectiveType: netPreset.effectiveType,
+          downlink: netPreset.downlink,
+          rtt: netPreset.rtt,
+          saveData: netPreset.saveData,
+          onLine: netPreset.onLine
+        };
+      }
+      syncUiFromConfig();
+      saveConfig(true);
+      setSaveStatus(`빠른 프로필 적용 완료: ${sc.label}`);
+    });
+    container.appendChild(btn);
+  }
 }
 
 function updateMapPin(lat, lng) {
@@ -128,10 +231,14 @@ function renderDevicePresets() {
     btn.className = 'device-card' + (config.device.presetId === preset.id ? ' selected' : '');
 
     const icon = preset.category === 'mobile' ? '📱' : preset.category === 'tablet' ? '📲' : '💻';
-    btn.innerHTML = `
-      <div class="device-card-name">${icon} ${preset.name}</div>
-      <div class="device-card-meta">${preset.sublabel || preset.platform}</div>
-    `;
+    const nameEl = document.createElement('div');
+    nameEl.className = 'device-card-name';
+    nameEl.textContent = `${icon} ${preset.name}`;
+    const metaEl = document.createElement('div');
+    metaEl.className = 'device-card-meta';
+    metaEl.textContent = preset.sublabel || preset.platform;
+    btn.appendChild(nameEl);
+    btn.appendChild(metaEl);
 
     btn.addEventListener('click', () => {
       const useFrozen = Boolean(config.device.useSafariFrozenUa && preset.frozenUserAgent);
@@ -291,6 +398,23 @@ function bindEvents() {
     setSaveStatus('모든 위장 설정을 해제했습니다');
   });
 
+  // Current site exclude toggle
+  $('btn-toggle-site').addEventListener('click', () => {
+    if (!activeTabHost) return;
+    const h = activeTabHost.toLowerCase();
+    if (isHostInExcludedList(h)) {
+      config.excludedDomains = config.excludedDomains.filter(
+        (d) => String(d).trim().toLowerCase() !== h && !h.endsWith('.' + String(d).trim().toLowerCase())
+      );
+      setSaveStatus(`${h} 제외 해제 완료 (↻ 새로고침 권장)`);
+    } else {
+      config.excludedDomains = [...new Set([...config.excludedDomains, h])];
+      setSaveStatus(`${h} 사이트를 위장 대상에서 제외했습니다`);
+    }
+    syncUiFromConfig();
+    saveConfig(true);
+  });
+
   // GPS Map Picker & Google Maps Tab Import
   $('btn-open-map-picker').addEventListener('click', () => {
     chrome.windows.create({
@@ -304,17 +428,15 @@ function bindEvents() {
   $('btn-import-gmaps-tab').addEventListener('click', () => {
     chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
       const url = tabs[0]?.url || '';
-      const pinMatch = url.match(/!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/);
-      const atMatch = url.match(/@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/);
-      const match = pinMatch || atMatch;
+      const parsed = parseCoordsFromTextOrUrl(url);
 
-      if (!match) {
+      if (!parsed) {
         setSaveStatus('현재 탭이 구글 지도가 아니거나 좌표가 없습니다 (먼저 구글 지도에서 장소를 클릭하세요)');
         return;
       }
 
-      const lat = Number(parseFloat(match[1]).toFixed(6));
-      const lng = Number(parseFloat(match[2]).toFixed(6));
+      const lat = Number(parsed.lat.toFixed(6));
+      const lng = Number(parsed.lng.toFixed(6));
       const estimated = estimateTimezoneFromCoords(lat, lng);
 
       config.gps.lat = lat;
@@ -336,7 +458,9 @@ function bindEvents() {
   });
 
   $('gps-lat').addEventListener('input', (e) => {
-    config.gps.lat = parseFloat(e.target.value) || 0;
+    const val = parseFloat(e.target.value);
+    if (!Number.isFinite(val)) return;
+    config.gps.lat = Math.max(-90, Math.min(90, val));
     config.gps.presetId = 'custom';
     updateMapPin(config.gps.lat, config.gps.lng);
     renderGpsPresets();
@@ -344,7 +468,9 @@ function bindEvents() {
   });
 
   $('gps-lng').addEventListener('input', (e) => {
-    config.gps.lng = parseFloat(e.target.value) || 0;
+    const val = parseFloat(e.target.value);
+    if (!Number.isFinite(val)) return;
+    config.gps.lng = Math.max(-180, Math.min(180, val));
     config.gps.presetId = 'custom';
     updateMapPin(config.gps.lat, config.gps.lng);
     renderGpsPresets();
@@ -649,7 +775,19 @@ chrome.storage.onChanged.addListener((changes, area) => {
 
 document.addEventListener('DOMContentLoaded', () => {
   populateTimezones();
+  renderQuickScenarios();
   bindEvents();
+
+  chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+    try {
+      const u = new URL(tabs[0]?.url || '');
+      if (u.protocol === 'http:' || u.protocol === 'https:') {
+        activeTabHost = u.hostname;
+      }
+    } catch (_e) {}
+    updateCurrentSiteBar();
+  });
+
   chrome.storage.local.get(STORAGE_KEY, (result) => {
     config = mergeWithDefaults(result[STORAGE_KEY]);
     syncUiFromConfig();
