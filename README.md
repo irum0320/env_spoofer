@@ -13,7 +13,7 @@ GPS 위치·시간대, 접속 기기(2026 최신 모델명·Client Hints·WebGL 
    - **언어(Locale) 위장(선택)**: `navigator.language`, `navigator.languages`, HTTP `Accept-Language` 헤더 동시 변경
 
 2. **📱 접속 기기 · 실제 모델명 · WebGL GPU · 모바일 판별**
-   - 2026 최신 기기 프리셋: iPhone 18 Pro / 18 Pro Max / 17 Pro (`iOS 26.3` Safari & Chrome), iPad Pro M4 (`iPadOS 26.3`), Galaxy S26 Ultra (`SM-S948N`, Android 16), Galaxy S25 Ultra (`SM-S938N`, 삼성 인터넷), Windows 11, macOS Tahoe 26, Linux Ubuntu
+   - 2026 최신 기기 프리셋: iPhone 18 Pro / 18 Pro Max / 17 Pro (`iOS 27.3` Safari & Chrome), iPad Pro M4 (`iPadOS 27.3`), Galaxy S26 Ultra (`SM-S948N`, Android 16), Galaxy S25 Ultra (`SM-S938N`, 삼성 인터넷), Windows 11, macOS Tahoe 26, Linux Ubuntu
    - `sessionStorage` 동기 캐시로 새로고침 시 `0ms` 시점부터 즉시 위장
    - HTTP 헤더(`User-Agent`, `Sec-CH-UA*`) + JS `navigator` + `'ontouchstart' in window` + `navigator.standalone` + `matchMedia('(pointer: coarse)')` + `screen` / `DPR` + **WebGL GPU** 일괄 위장
 
