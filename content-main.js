@@ -67,6 +67,8 @@
     screenHeight: Object.getOwnPropertyDescriptor(screenProto, 'height')?.get,
     availWidth: Object.getOwnPropertyDescriptor(screenProto, 'availWidth')?.get,
     availHeight: Object.getOwnPropertyDescriptor(screenProto, 'availHeight')?.get,
+    outerWidth: Object.getOwnPropertyDescriptor(window, 'outerWidth')?.get,
+    outerHeight: Object.getOwnPropertyDescriptor(window, 'outerHeight')?.get,
     devicePixelRatio: Object.getOwnPropertyDescriptor(window, 'devicePixelRatio')?.get
   };
 
@@ -313,6 +315,20 @@
       return Number(currentConfig.device.screenHeight);
     }
     return origGetters.availHeight ? origGetters.availHeight.call(this) : 0;
+  });
+
+  defineGetter(window, 'outerWidth', function () {
+    if (currentConfig?.device?.enabled && currentConfig.device.spoofScreen && currentConfig.device.screenWidth) {
+      return Number(currentConfig.device.screenWidth);
+    }
+    return origGetters.outerWidth ? origGetters.outerWidth.call(window) : window.innerWidth;
+  });
+
+  defineGetter(window, 'outerHeight', function () {
+    if (currentConfig?.device?.enabled && currentConfig.device.spoofScreen && currentConfig.device.screenHeight) {
+      return Number(currentConfig.device.screenHeight);
+    }
+    return origGetters.outerHeight ? origGetters.outerHeight.call(window) : window.innerHeight;
   });
 
   defineGetter(window, 'devicePixelRatio', function () {

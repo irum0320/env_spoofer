@@ -1,4 +1,4 @@
-// Shared realistic presets and default configuration for EnvSpoofer v2.1 (2026 devices)
+// Shared realistic presets and default configuration for EnvSpoofer v2.2 (2026 devices)
 
 const ENV_SPOOFER_PRESETS = {
   gps: [
@@ -28,13 +28,13 @@ const ENV_SPOOFER_PRESETS = {
 
   devices: [
     {
-      id: 'iphone18pro_ios26',
-      name: 'iPhone 18 Pro (iOS 26.3)',
-      sublabel: 'Safari 26.3 · 402×874 @3x',
+      id: 'iphone18pro_ios27',
+      name: 'iPhone 18 Pro (iOS 27.1)',
+      sublabel: 'Safari 27.1 · 1206×2622 (CSS 402×874 @3x)',
       category: 'mobile',
       isIOS: true,
-      // Apple froze "CPU iPhone OS 18_6" starting in iOS 26 while advancing Safari "Version/26.3"
-      userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.3 Mobile/15E148 Safari/604.1',
+      userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 27_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.1 Mobile/15E148 Safari/604.1',
+      frozenUserAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.1 Mobile/15E148 Safari/604.1',
       platform: 'iPhone',
       vendor: 'Apple Computer, Inc.',
       mobile: true,
@@ -47,7 +47,7 @@ const ENV_SPOOFER_PRESETS = {
       chUa: '',
       chFullVersionList: '',
       chPlatform: 'iOS',
-      chPlatformVersion: '26.3.0',
+      chPlatformVersion: '27.1.0',
       chModel: 'iPhone',
       chArch: '',
       chBitness: '',
@@ -56,12 +56,13 @@ const ENV_SPOOFER_PRESETS = {
       webglRenderer: 'Apple GPU'
     },
     {
-      id: 'iphone18promax_ios26',
-      name: 'iPhone 18 Pro Max (iOS 26.3)',
-      sublabel: 'Safari 26.3 · 440×956 @3x',
+      id: 'iphone18promax_ios27',
+      name: 'iPhone 18 Pro Max (iOS 27.1)',
+      sublabel: 'Safari 27.1 · 1320×2868 (CSS 440×956 @3x)',
       category: 'mobile',
       isIOS: true,
-      userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.3 Mobile/15E148 Safari/604.1',
+      userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 27_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.1 Mobile/15E148 Safari/604.1',
+      frozenUserAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.1 Mobile/15E148 Safari/604.1',
       platform: 'iPhone',
       vendor: 'Apple Computer, Inc.',
       mobile: true,
@@ -74,7 +75,7 @@ const ENV_SPOOFER_PRESETS = {
       chUa: '',
       chFullVersionList: '',
       chPlatform: 'iOS',
-      chPlatformVersion: '26.3.0',
+      chPlatformVersion: '27.1.0',
       chModel: 'iPhone',
       chArch: '',
       chBitness: '',
@@ -85,10 +86,11 @@ const ENV_SPOOFER_PRESETS = {
     {
       id: 'iphone17pro_ios26',
       name: 'iPhone 17 Pro (iOS 26.3)',
-      sublabel: 'Safari 26.3 · 402×874 @3x',
+      sublabel: 'Safari 26.3 · 1206×2622 (CSS 402×874 @3x)',
       category: 'mobile',
       isIOS: true,
-      userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.3 Mobile/15E148 Safari/604.1',
+      userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_3 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.3 Mobile/15E148 Safari/604.1',
+      frozenUserAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.3 Mobile/15E148 Safari/604.1',
       platform: 'iPhone',
       vendor: 'Apple Computer, Inc.',
       mobile: true,
@@ -112,7 +114,7 @@ const ENV_SPOOFER_PRESETS = {
     {
       id: 'iphone17pro_chrome_ios26',
       name: 'iPhone 17 Pro (Chrome iOS 26.3)',
-      sublabel: 'CriOS · iPhone OS 26_3 표기',
+      sublabel: 'CriOS · 1206×2622 (CSS 402×874 @3x)',
       category: 'mobile',
       isIOS: true,
       userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_3 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/142.0.7444.82 Mobile/15E148 Safari/604.1',
@@ -139,7 +141,7 @@ const ENV_SPOOFER_PRESETS = {
     {
       id: 'galaxys26_kr_chrome',
       name: 'Galaxy S26 Ultra (SM-S948N)',
-      sublabel: '한국 정발 · Android 16 Chrome',
+      sublabel: 'Android 16 Chrome · 1440×3120 (412×915 @3.5x)',
       category: 'mobile',
       isIOS: false,
       userAgent: 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.7444.82 Mobile Safari/537.36',
@@ -166,7 +168,7 @@ const ENV_SPOOFER_PRESETS = {
     {
       id: 'galaxys25_kr_samsung',
       name: 'Galaxy S25 Ultra (SM-S938N)',
-      sublabel: '한국 정발 · 삼성 인터넷',
+      sublabel: '삼성 인터넷 · 1440×3120 (412×915 @3.5x)',
       category: 'mobile',
       isIOS: false,
       userAgent: 'Mozilla/5.0 (Linux; Android 15; SM-S938N) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/28.0 Chrome/136.0.0.0 Mobile Safari/537.36',
@@ -193,10 +195,11 @@ const ENV_SPOOFER_PRESETS = {
     {
       id: 'ipadpro_ipados26',
       name: 'iPad Pro M4 (iPadOS 26.3)',
-      sublabel: 'Apple Safari 26.3 · 태블릿',
+      sublabel: 'Safari 26.3 · 2064×2752 (CSS 1032×1376 @2x)',
       category: 'tablet',
       isIOS: true,
-      userAgent: 'Mozilla/5.0 (iPad; CPU OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.3 Mobile/15E148 Safari/604.1',
+      userAgent: 'Mozilla/5.0 (iPad; CPU OS 26_3 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.3 Mobile/15E148 Safari/604.1',
+      frozenUserAgent: 'Mozilla/5.0 (iPad; CPU OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.3 Mobile/15E148 Safari/604.1',
       platform: 'iPad',
       vendor: 'Apple Computer, Inc.',
       mobile: true,
@@ -220,7 +223,7 @@ const ENV_SPOOFER_PRESETS = {
     {
       id: 'windows11',
       name: 'Windows 11 (Chrome)',
-      sublabel: 'x86_64 · RTX 4070',
+      sublabel: 'x86_64 · 1920×1080 @1x · RTX 4070',
       category: 'desktop',
       isIOS: false,
       userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36',
@@ -247,7 +250,7 @@ const ENV_SPOOFER_PRESETS = {
     {
       id: 'macos_safari',
       name: 'macOS Tahoe 26 (Safari)',
-      sublabel: 'MacBook Pro · Apple Silicon',
+      sublabel: 'MacBook Pro · 3024×1964 (1512×982 @2x)',
       category: 'desktop',
       isIOS: false,
       userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.3 Safari/605.1.15',
@@ -274,7 +277,7 @@ const ENV_SPOOFER_PRESETS = {
     {
       id: 'linux_chrome',
       name: 'Linux Ubuntu (Chrome)',
-      sublabel: 'x86_64 · Mesa Intel GPU',
+      sublabel: 'x86_64 · 1920×1080 @1x · Mesa GPU',
       category: 'desktop',
       isIOS: false,
       userAgent: 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36',
@@ -382,8 +385,9 @@ const DEFAULT_CONFIG = {
   },
   device: {
     enabled: false,
-    presetId: 'iphone18pro_ios26',
+    presetId: 'iphone18pro_ios27',
     isIOS: true,
+    useSafariFrozenUa: false,
     userAgent: ENV_SPOOFER_PRESETS.devices[0].userAgent,
     platform: ENV_SPOOFER_PRESETS.devices[0].platform,
     vendor: ENV_SPOOFER_PRESETS.devices[0].vendor,

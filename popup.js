@@ -134,12 +134,13 @@ function renderDevicePresets() {
     `;
 
     btn.addEventListener('click', () => {
+      const useFrozen = Boolean(config.device.useSafariFrozenUa && preset.frozenUserAgent);
       config.device = {
         ...config.device,
         enabled: true,
         presetId: preset.id,
         isIOS: Boolean(preset.isIOS),
-        userAgent: preset.userAgent,
+        userAgent: useFrozen ? preset.frozenUserAgent : preset.userAgent,
         platform: preset.platform,
         vendor: preset.vendor,
         mobile: preset.mobile,
@@ -194,6 +195,18 @@ function renderNetworkPresets() {
   }
 }
 
+function updatePhysicalResLabel() {
+  const w = Number(config.device.screenWidth) || 402;
+  const h = Number(config.device.screenHeight) || 874;
+  const dpr = Number(config.device.devicePixelRatio) || 1;
+  const pw = Math.round(w * dpr);
+  const ph = Math.round(h * dpr);
+  const el = $('device-physical-res');
+  if (el) {
+    el.textContent = `물리 해상도: ${pw} × ${ph} px (CSS 논리 ${w}×${h} @${dpr}x)`;
+  }
+}
+
 function syncUiFromConfig() {
   // GPS
   $('gps-enabled').checked = Boolean(config.gps.enabled);
@@ -214,6 +227,7 @@ function syncUiFromConfig() {
   $('device-enabled').checked = Boolean(config.device.enabled);
   $('device-spoof-screen').checked = Boolean(config.device.spoofScreen);
   $('device-spoof-webgl').checked = Boolean(config.device.spoofWebgl);
+  $('device-safari-frozen').checked = Boolean(config.device.useSafariFrozenUa);
   $('device-ua').value = config.device.userAgent || '';
   $('device-ch-model').value = config.device.chModel || '';
   $('device-platform').value = config.device.platform || '';
@@ -222,7 +236,9 @@ function syncUiFromConfig() {
   $('device-touch').value = config.device.maxTouchPoints ?? 0;
   $('device-width').value = config.device.screenWidth ?? 1920;
   $('device-height').value = config.device.screenHeight ?? 1080;
+  $('device-dpr').value = config.device.devicePixelRatio ?? 1;
   $('device-mobile').checked = Boolean(config.device.mobile);
+  updatePhysicalResLabel();
   renderDevicePresets();
 
   // Network
@@ -412,6 +428,38 @@ function bindEvents() {
     saveConfig(true);
   });
 
+  $('device-safari-frozen').addEventListener('change', (e) => {
+    config.device.useSafariFrozenUa = e.target.checked;
+    const preset = ENV_SPOOFER_PRESETS.devices.find((d) => d.id === config.device.presetId);
+    if (preset && preset.frozenUserAgent) {
+      config.device.userAgent = e.target.checked ? preset.frozenUserAgent : preset.userAgent;
+      $('device-ua').value = config.device.userAgent;
+    }
+    saveConfig(true);
+  });
+
+  $('btn-open-device-viewport').addEventListener('click', () => {
+    chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+      const url = tabs[0]?.url;
+      if (!url || url.startsWith('chrome://') || url.startsWith('edge://')) {
+        setSaveStatus('일반 웹사이트 탭에서 실행해 주세요');
+        return;
+      }
+      // Enable device spoofing automatically when launching mobile viewport
+      config.device.enabled = true;
+      saveConfig(true);
+
+      const targetW = Math.max(320, Math.min(1600, (Number(config.device.screenWidth) || 402) + 16));
+      const targetH = Math.max(480, Math.min(window.screen.availHeight - 40, (Number(config.device.screenHeight) || 874) + 74));
+      chrome.windows.create({
+        url,
+        type: 'popup',
+        width: targetW,
+        height: targetH
+      });
+    });
+  });
+
   $('device-ua').addEventListener('input', (e) => {
     config.device.userAgent = e.target.value;
     config.device.presetId = 'custom';
@@ -451,11 +499,19 @@ function bindEvents() {
 
   $('device-width').addEventListener('input', (e) => {
     config.device.screenWidth = Math.max(200, parseInt(e.target.value, 10) || 1920);
+    updatePhysicalResLabel();
     saveConfig();
   });
 
   $('device-height').addEventListener('input', (e) => {
     config.device.screenHeight = Math.max(200, parseInt(e.target.value, 10) || 1080);
+    updatePhysicalResLabel();
+    saveConfig();
+  });
+
+  $('device-dpr').addEventListener('input', (e) => {
+    config.device.devicePixelRatio = Math.max(1, Math.min(5, parseFloat(e.target.value) || 1));
+    updatePhysicalResLabel();
     saveConfig();
   });
 

@@ -175,6 +175,13 @@
             <input type="checkbox" id="device-spoof-webgl" />
             <span><strong>WebGL GPU 정보</strong>도 선택한 기기(Adreno / Apple GPU 등)로 위장</span>
           </label>
+          <label class="checkbox-row compact" style="margin-top:6px;">
+            <input type="checkbox" id="device-safari-frozen" />
+            <span>iOS Safari 프라이버시 고정 UA (<code>iPhone OS 18_7</code>) 사용</span>
+          </label>
+          <button type="button" id="btn-open-device-viewport" class="action-btn primary" style="width:100%;margin-top:8px;">
+            📱 현재 페이지를 이 기기 화면 크기로 열기
+          </button>
         </div>
 
         <details class="advanced-box">
@@ -204,20 +211,27 @@
                 <input type="text" id="device-webgl-renderer" placeholder="예: Adreno (TM) 830" />
               </div>
             </div>
-            <div class="form-row three-col">
+            <div class="form-row two-col">
+              <div class="field">
+                <label for="device-width">CSS 화면 너비 (px)</label>
+                <input type="number" id="device-width" min="200" max="7680" />
+              </div>
+              <div class="field">
+                <label for="device-height">CSS 화면 높이 (px)</label>
+                <input type="number" id="device-height" min="200" max="4320" />
+              </div>
+            </div>
+            <div class="form-row two-col">
+              <div class="field">
+                <label for="device-dpr">배율 (DPR)</label>
+                <input type="number" id="device-dpr" step="0.5" min="1" max="5" />
+              </div>
               <div class="field">
                 <label for="device-touch">터치 포인트</label>
                 <input type="number" id="device-touch" min="0" max="10" />
               </div>
-              <div class="field">
-                <label for="device-width">화면 너비</label>
-                <input type="number" id="device-width" min="200" max="7680" />
-              </div>
-              <div class="field">
-                <label for="device-height">화면 높이</label>
-                <input type="number" id="device-height" min="200" max="4320" />
-              </div>
             </div>
+            <div class="hint-text" id="device-physical-res">물리 해상도: 1206 × 2622 px (CSS 402×874 @3x)</div>
             <label class="checkbox-row compact">
               <input type="checkbox" id="device-mobile" />
               <span>모바일 기기 (mobile: true / Sec-CH-UA-Mobile: ?1)</span>
