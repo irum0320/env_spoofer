@@ -1,9 +1,10 @@
 importScripts('presets.js');
 
 const STORAGE_KEY = 'envSpooferConfig';
-const DNR_DEVICE_RULE_ID = 1001;
-const DNR_LOCALE_RULE_ID = 1002;
-const DNR_OFFLINE_RULE_IDS = [1003, 1004, 1005, 1006];
+const ALL_DNR_RULE_IDS = [
+  1001, 1002, 1003, 1004, 1005, 1006,
+  1011, 1012, 1013, 1014, 1015, 1016
+];
 
 const ALL_RESOURCE_TYPES = [
   'main_frame',
@@ -29,8 +30,18 @@ function mergeWithDefaults(saved) {
     device: { ...DEFAULT_CONFIG.device, ...(saved?.device || {}) },
     network: { ...DEFAULT_CONFIG.network, ...(saved?.network || {}) },
     proxy: { ...DEFAULT_CONFIG.proxy, ...(saved?.proxy || {}) },
+    siteScope: {
+      ...DEFAULT_CONFIG.siteScope,
+      ...(saved?.siteScope || {}),
+      includedDomains: Array.isArray(saved?.siteScope?.includedDomains)
+        ? saved.siteScope.includedDomains
+        : []
+    },
+    settings: { ...DEFAULT_CONFIG.settings, ...(saved?.settings || {}) },
     savedLocations: Array.isArray(saved?.savedLocations) ? saved.savedLocations : [],
-    excludedDomains: Array.isArray(saved?.excludedDomains) ? saved.excludedDomains : []
+    savedProfiles: Array.isArray(saved?.savedProfiles) ? saved.savedProfiles : [],
+    excludedDomains: Array.isArray(saved?.excludedDomains) ? saved.excludedDomains : [],
+    lastToggleSnapshot: saved?.lastToggleSnapshot || null
   };
 }
 
@@ -48,37 +59,64 @@ function buildAcceptLanguage(locale) {
   return `${primary},en-US;q=0.9,en;q=0.8`;
 }
 
-async function applyDnrRules(config) {
-  const removeRuleIds = [
-    DNR_DEVICE_RULE_ID,
-    DNR_LOCALE_RULE_ID,
-    ...DNR_OFFLINE_RULE_IDS
-  ];
-  const addRules = [];
+function pushScopedRule(addRules, baseId, secondaryId, priority, action, urlFilter, config) {
+  const scopeMode = config.siteScope?.mode === 'only' ? 'only' : 'all';
 
-  const excludedDomains = Array.isArray(config.excludedDomains)
-    ? config.excludedDomains.map((d) => String(d).trim().toLowerCase()).filter(Boolean)
-    : [];
-  const excludedInitiators = [chrome.runtime.id, ...excludedDomains];
+  if (scopeMode === 'only') {
+    const included = (config.siteScope?.includedDomains || [])
+      .map((d) => String(d).trim().toLowerCase())
+      .filter(Boolean);
+    if (included.length === 0) return;
 
-  const baseCondition = {
-    urlFilter: '*',
+    // 1) Main & sub-frame navigations to whitelisted domains
+    addRules.push({
+      id: baseId,
+      priority,
+      action,
+      condition: {
+        urlFilter,
+        resourceTypes: ['main_frame', 'sub_frame'],
+        requestDomains: included
+      }
+    });
+    // 2) Subresources & API requests initiated by whitelisted domains
+    addRules.push({
+      id: secondaryId,
+      priority,
+      action,
+      condition: {
+        urlFilter,
+        resourceTypes: ALL_RESOURCE_TYPES,
+        initiatorDomains: included,
+        excludedInitiatorDomains: [chrome.runtime.id]
+      }
+    });
+    return;
+  }
+
+  // Default 'all' mode (blacklist)
+  const excludedDomains = (config.excludedDomains || [])
+    .map((d) => String(d).trim().toLowerCase())
+    .filter(Boolean);
+  const condition = {
+    urlFilter,
     resourceTypes: ALL_RESOURCE_TYPES,
-    excludedInitiatorDomains: excludedInitiators
+    excludedInitiatorDomains: [chrome.runtime.id, ...excludedDomains]
   };
   if (excludedDomains.length > 0) {
-    baseCondition.excludedRequestDomains = excludedDomains;
+    condition.excludedRequestDomains = excludedDomains;
   }
+  addRules.push({ id: baseId, priority, action, condition });
+}
+
+async function applyDnrRules(config) {
+  const addRules = [];
 
   // 1. Device HTTP headers (User-Agent + Client Hints)
   const dev = config.device;
   if (dev?.enabled && dev.userAgent) {
     const requestHeaders = [
-      {
-        header: 'User-Agent',
-        operation: 'set',
-        value: dev.userAgent
-      }
+      { header: 'User-Agent', operation: 'set', value: dev.userAgent }
     ];
 
     const hasClientHints = Boolean(dev.chUa && dev.chUa.trim());
@@ -89,37 +127,19 @@ async function applyDnrRules(config) {
         { header: 'Sec-CH-UA-Platform', operation: 'set', value: `"${dev.chPlatform || 'Windows'}"` },
         { header: 'Sec-CH-UA-Model', operation: 'set', value: `"${dev.chModel || ''}"` }
       );
-
       if (dev.chPlatformVersion) {
-        requestHeaders.push({
-          header: 'Sec-CH-UA-Platform-Version',
-          operation: 'set',
-          value: `"${dev.chPlatformVersion}"`
-        });
+        requestHeaders.push({ header: 'Sec-CH-UA-Platform-Version', operation: 'set', value: `"${dev.chPlatformVersion}"` });
       }
       if (dev.chFullVersionList) {
-        requestHeaders.push({
-          header: 'Sec-CH-UA-Full-Version-List',
-          operation: 'set',
-          value: dev.chFullVersionList
-        });
+        requestHeaders.push({ header: 'Sec-CH-UA-Full-Version-List', operation: 'set', value: dev.chFullVersionList });
       }
       if (typeof dev.chArch === 'string') {
-        requestHeaders.push({
-          header: 'Sec-CH-UA-Arch',
-          operation: 'set',
-          value: `"${dev.chArch}"`
-        });
+        requestHeaders.push({ header: 'Sec-CH-UA-Arch', operation: 'set', value: `"${dev.chArch}"` });
       }
       if (typeof dev.chBitness === 'string') {
-        requestHeaders.push({
-          header: 'Sec-CH-UA-Bitness',
-          operation: 'set',
-          value: `"${dev.chBitness}"`
-        });
+        requestHeaders.push({ header: 'Sec-CH-UA-Bitness', operation: 'set', value: `"${dev.chBitness}"` });
       }
     } else {
-      // Safari / Firefox do not send Chromium Client Hints
       requestHeaders.push(
         { header: 'Sec-CH-UA', operation: 'remove' },
         { header: 'Sec-CH-UA-Mobile', operation: 'remove' },
@@ -132,59 +152,56 @@ async function applyDnrRules(config) {
       );
     }
 
-    addRules.push({
-      id: DNR_DEVICE_RULE_ID,
-      priority: 1,
-      action: { type: 'modifyHeaders', requestHeaders },
-      condition: { ...baseCondition }
-    });
+    pushScopedRule(
+      addRules,
+      1001,
+      1011,
+      1,
+      { type: 'modifyHeaders', requestHeaders },
+      '*',
+      config
+    );
   }
 
   // 2. Accept-Language header matching GPS locale
   const gps = config.gps;
   if (gps?.enabled && gps.spoofLocale && gps.locale) {
-    addRules.push({
-      id: DNR_LOCALE_RULE_ID,
-      priority: 1,
-      action: {
+    pushScopedRule(
+      addRules,
+      1002,
+      1012,
+      1,
+      {
         type: 'modifyHeaders',
         requestHeaders: [
-          {
-            header: 'Accept-Language',
-            operation: 'set',
-            value: buildAcceptLanguage(gps.locale)
-          }
+          { header: 'Accept-Language', operation: 'set', value: buildAcceptLanguage(gps.locale) }
         ]
       },
-      condition: { ...baseCondition }
-    });
+      '*',
+      config
+    );
   }
 
-  // 3. Real Offline blocking at network stack level (excluding extension's own UI & excluded domains)
+  // 3. Real Offline blocking at network stack level
   const net = config.network;
   if (net?.enabled && !net.onLine && net.blockWhenOffline) {
     const schemes = ['http://', 'https://', 'ws://', 'wss://'];
     schemes.forEach((schemePrefix, idx) => {
-      const offlineCond = {
-        urlFilter: schemePrefix,
-        resourceTypes: ALL_RESOURCE_TYPES,
-        excludedInitiatorDomains: excludedInitiators
-      };
-      if (excludedDomains.length > 0) {
-        offlineCond.excludedRequestDomains = excludedDomains;
-      }
-      addRules.push({
-        id: DNR_OFFLINE_RULE_IDS[idx],
-        priority: 10,
-        action: { type: 'block' },
-        condition: offlineCond
-      });
+      pushScopedRule(
+        addRules,
+        1003 + idx,
+        1013 + idx,
+        10,
+        { type: 'block' },
+        schemePrefix,
+        config
+      );
     });
   }
 
   try {
     await chrome.declarativeNetRequest.updateDynamicRules({
-      removeRuleIds,
+      removeRuleIds: ALL_DNR_RULE_IDS,
       addRules
     });
   } catch (err) {
@@ -212,11 +229,7 @@ async function applyProxyAndPrivacy(proxyConfig) {
         value: {
           mode: 'fixed_servers',
           rules: {
-            singleProxy: {
-              scheme,
-              host: proxyConfig.host.trim(),
-              port
-            },
+            singleProxy: { scheme, host: proxyConfig.host.trim(), port },
             bypassList
           }
         },
@@ -227,7 +240,6 @@ async function applyProxyAndPrivacy(proxyConfig) {
     console.error('[EnvSpoofer] Failed to apply proxy settings:', err);
   }
 
-  // WebRTC IP leak protection when proxy is active
   try {
     if (chrome.privacy?.network?.webRTCIPHandlingPolicy) {
       if (proxyActive && proxyConfig.protectWebRtc) {
@@ -252,8 +264,9 @@ async function updateBadge(config) {
   ].filter(Boolean).length;
 
   if (activeCount > 0) {
+    const isWhitelist = config.siteScope?.mode === 'only';
     await chrome.action.setBadgeText({ text: String(activeCount) });
-    await chrome.action.setBadgeBackgroundColor({ color: '#10b981' });
+    await chrome.action.setBadgeBackgroundColor({ color: isWhitelist ? '#3b82f6' : '#10b981' });
   } else {
     await chrome.action.setBadgeText({ text: '' });
   }
@@ -265,6 +278,15 @@ async function syncAll(config) {
     applyProxyAndPrivacy(config.proxy),
     updateBadge(config)
   ]);
+}
+
+function reloadActiveTab() {
+  chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+    const tab = tabs[0];
+    if (tab?.id && tab.url && (tab.url.startsWith('http://') || tab.url.startsWith('https://') || tab.url.startsWith('file://'))) {
+      chrome.tabs.reload(tab.id);
+    }
+  });
 }
 
 chrome.runtime.onInstalled.addListener(async () => {
@@ -286,14 +308,51 @@ chrome.storage.onChanged.addListener(async (changes, area) => {
   }
 });
 
+// Keyboard shortcut: Alt+Shift+E toggles all spoofing ON/OFF with state memory
+chrome.commands.onCommand.addListener(async (command) => {
+  if (command !== 'toggle-all-spoofing') return;
+  const config = await getConfig();
+  const anyOn = Boolean(
+    config.gps.enabled ||
+    config.device.enabled ||
+    config.network.enabled ||
+    config.proxy.enabled
+  );
+
+  if (anyOn) {
+    config.lastToggleSnapshot = {
+      gps: config.gps.enabled,
+      device: config.device.enabled,
+      network: config.network.enabled,
+      proxy: config.proxy.enabled
+    };
+    config.gps.enabled = false;
+    config.device.enabled = false;
+    config.network.enabled = false;
+    config.proxy.enabled = false;
+  } else {
+    const snap = config.lastToggleSnapshot;
+    if (snap && (snap.gps || snap.device || snap.network || snap.proxy)) {
+      config.gps.enabled = Boolean(snap.gps);
+      config.device.enabled = Boolean(snap.device);
+      config.network.enabled = Boolean(snap.network);
+      config.proxy.enabled = Boolean(snap.proxy);
+    } else {
+      config.gps.enabled = true;
+      config.device.enabled = true;
+    }
+  }
+
+  await chrome.storage.local.set({ [STORAGE_KEY]: config });
+  if (config.settings?.autoReload) {
+    reloadActiveTab();
+  }
+});
+
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   if (message?.type === 'RELOAD_ACTIVE_TAB') {
-    chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
-      if (tabs[0]?.id) {
-        chrome.tabs.reload(tabs[0].id);
-      }
-      sendResponse({ ok: true });
-    });
+    reloadActiveTab();
+    sendResponse({ ok: true });
     return true;
   }
   return false;

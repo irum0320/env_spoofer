@@ -336,6 +336,7 @@ function bindEvents() {
       }
 
       const merged = {
+        ...saved,
         gps: {
           ...DEFAULT_CONFIG.gps,
           ...(saved.gps || {}),
@@ -349,7 +350,14 @@ function bindEvents() {
         device: { ...DEFAULT_CONFIG.device, ...(saved.device || {}) },
         network: { ...DEFAULT_CONFIG.network, ...(saved.network || {}) },
         proxy: { ...DEFAULT_CONFIG.proxy, ...(saved.proxy || {}) },
+        siteScope: {
+          ...DEFAULT_CONFIG.siteScope,
+          ...(saved.siteScope || {}),
+          includedDomains: Array.isArray(saved.siteScope?.includedDomains) ? saved.siteScope.includedDomains : []
+        },
+        settings: { ...DEFAULT_CONFIG.settings, ...(saved.settings || {}) },
         savedLocations: nextList,
+        savedProfiles: Array.isArray(saved.savedProfiles) ? saved.savedProfiles : [],
         excludedDomains: Array.isArray(saved.excludedDomains) ? saved.excludedDomains : []
       };
 

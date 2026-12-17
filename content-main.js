@@ -22,19 +22,32 @@
   const origHadTouchStart = 'ontouchstart' in window;
   const origMatchMedia = window.matchMedia?.bind(window);
   const origStandaloneDesc = Object.getOwnPropertyDescriptor(Navigator.prototype, 'standalone');
+  const origGetBatteryDesc = Object.getOwnPropertyDescriptor(Navigator.prototype, 'getBattery');
+  const origGetBatteryFn = origGetBatteryDesc?.value || Navigator.prototype.getBattery;
   const origOrientationType = Object.getOwnPropertyDescriptor(ScreenOrientation.prototype, 'type')?.get;
   const origOrientationAngle = Object.getOwnPropertyDescriptor(ScreenOrientation.prototype, 'angle')?.get;
 
-  function isHostExcluded(cfg) {
-    if (!cfg || !Array.isArray(cfg.excludedDomains) || cfg.excludedDomains.length === 0) {
-      return false;
-    }
-    const host = (window.location?.hostname || '').toLowerCase();
-    if (!host) return false;
-    return cfg.excludedDomains.some((d) => {
+  function matchesDomainList(host, list) {
+    if (!host || !Array.isArray(list) || list.length === 0) return false;
+    return list.some((d) => {
       const dom = String(d || '').trim().toLowerCase();
       return dom && (host === dom || host.endsWith('.' + dom));
     });
+  }
+
+  function isHostExcluded(cfg) {
+    if (!cfg) return true;
+    const host = (window.location?.hostname || '').toLowerCase();
+    const mode = cfg.siteScope?.mode === 'only' ? 'only' : 'all';
+
+    if (mode === 'only') {
+      // Whitelist mode: ONLY active when host is in includedDomains
+      if (!host) return true;
+      return !matchesDomainList(host, cfg.siteScope?.includedDomains);
+    }
+
+    // Blacklist mode ('all'): active everywhere except excludedDomains
+    return matchesDomainList(host, cfg.excludedDomains);
   }
 
   function activeCfg() {
@@ -268,21 +281,92 @@
     return origStandaloneDesc?.get ? origStandaloneDesc.get.call(this) : undefined;
   });
 
-  // Mobile pointer / hover media queries consistency
+  // Battery API spoofing (undefined on Safari/iOS/Firefox; realistic values on Android/Chrome)
+  const batteryListeners = new Map();
+  const spoofedBatteryManager = {
+    get charging() {
+      return Boolean(activeCfg()?.device?.batteryCharging);
+    },
+    get level() {
+      const raw = Number(activeCfg()?.device?.batteryLevel);
+      const pct = Number.isFinite(raw) ? Math.max(1, Math.min(100, raw)) : 78;
+      return Number((pct / 100).toFixed(2));
+    },
+    get chargingTime() {
+      if (!this.charging) return Infinity;
+      return this.level >= 1 ? 0 : Math.round((1 - this.level) * 3600);
+    },
+    get dischargingTime() {
+      if (this.charging) return Infinity;
+      return Math.max(300, Math.round(this.level * 28800));
+    },
+    onchargingchange: null,
+    onchargingtimechange: null,
+    ondischargingtimechange: null,
+    onlevelchange: null,
+    addEventListener(type, fn) {
+      if (typeof fn !== 'function') return;
+      if (!batteryListeners.has(type)) batteryListeners.set(type, new Set());
+      batteryListeners.get(type).add(fn);
+    },
+    removeEventListener(type, fn) {
+      batteryListeners.get(type)?.delete(fn);
+    },
+    dispatchEvent(evt) {
+      const list = batteryListeners.get(evt?.type);
+      if (list) {
+        for (const fn of list) {
+          try { fn.call(spoofedBatteryManager, evt); } catch (_e) {}
+        }
+      }
+      return true;
+    }
+  };
+
+  function spoofedGetBattery() {
+    return Promise.resolve(spoofedBatteryManager);
+  }
+
+  defineGetter(navProto, 'getBattery', function () {
+    const dev = activeCfg()?.device;
+    if (dev?.enabled) {
+      if (dev.supportsBattery === false) {
+        return undefined;
+      }
+      if (dev.spoofBattery) {
+        return spoofedGetBattery;
+      }
+    }
+    return origGetBatteryFn;
+  });
+
+  // Mobile pointer / hover + prefers-color-scheme media queries consistency
   if (origMatchMedia) {
     window.matchMedia = function (query) {
       const mql = origMatchMedia(query);
       const dev = activeCfg()?.device;
-      if (!dev?.enabled || !dev.mobile || typeof query !== 'string') {
+      if (!dev?.enabled || typeof query !== 'string') {
         return mql;
       }
       const q = query.replace(/\s+/g, '').toLowerCase();
       let forced = null;
-      if (q === '(pointer:coarse)' || q === '(any-pointer:coarse)' || q === '(hover:none)' || q === '(any-hover:none)') {
-        forced = true;
-      } else if (q === '(pointer:fine)' || q === '(hover:hover)') {
-        forced = false;
+
+      if (dev.colorScheme === 'dark') {
+        if (q === '(prefers-color-scheme:dark)') forced = true;
+        else if (q === '(prefers-color-scheme:light)') forced = false;
+      } else if (dev.colorScheme === 'light') {
+        if (q === '(prefers-color-scheme:light)') forced = true;
+        else if (q === '(prefers-color-scheme:dark)') forced = false;
       }
+
+      if (forced === null && dev.mobile) {
+        if (q === '(pointer:coarse)' || q === '(any-pointer:coarse)' || q === '(hover:none)' || q === '(any-hover:none)') {
+          forced = true;
+        } else if (q === '(pointer:fine)' || q === '(hover:hover)') {
+          forced = false;
+        }
+      }
+
       if (forced === null) return mql;
       return {
         matches: forced,

@@ -1,4 +1,4 @@
-// Shared realistic presets and default configuration for EnvSpoofer v2.4 (2026 devices)
+// Shared realistic presets and default configuration for EnvSpoofer v3.0
 
 const ENV_SPOOFER_PRESETS = {
   timeZones: [
@@ -21,6 +21,7 @@ const ENV_SPOOFER_PRESETS = {
       sublabel: 'Safari 27.3 · 1206×2622 (CSS 402×874 @3x)',
       category: 'mobile',
       isIOS: true,
+      supportsBattery: false,
       userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 27_3 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.3 Mobile/15E148 Safari/604.1',
       frozenUserAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.3 Mobile/15E148 Safari/604.1',
       platform: 'iPhone',
@@ -49,6 +50,7 @@ const ENV_SPOOFER_PRESETS = {
       sublabel: 'Safari 27.3 · 1320×2868 (CSS 440×956 @3x)',
       category: 'mobile',
       isIOS: true,
+      supportsBattery: false,
       userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 27_3 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.3 Mobile/15E148 Safari/604.1',
       frozenUserAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.3 Mobile/15E148 Safari/604.1',
       platform: 'iPhone',
@@ -77,6 +79,7 @@ const ENV_SPOOFER_PRESETS = {
       sublabel: 'Safari 27.3 · 1206×2622 (CSS 402×874 @3x)',
       category: 'mobile',
       isIOS: true,
+      supportsBattery: false,
       userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 27_3 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.3 Mobile/15E148 Safari/604.1',
       frozenUserAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.3 Mobile/15E148 Safari/604.1',
       platform: 'iPhone',
@@ -105,6 +108,7 @@ const ENV_SPOOFER_PRESETS = {
       sublabel: 'CriOS · 1206×2622 (CSS 402×874 @3x)',
       category: 'mobile',
       isIOS: true,
+      supportsBattery: false,
       userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 27_3 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/142.0.7444.82 Mobile/15E148 Safari/604.1',
       platform: 'iPhone',
       vendor: 'Apple Computer, Inc.',
@@ -132,6 +136,7 @@ const ENV_SPOOFER_PRESETS = {
       sublabel: 'Android 16 Chrome · 1440×3120 (CSS 412×891 @3.5x)',
       category: 'mobile',
       isIOS: false,
+      supportsBattery: true,
       userAgent: 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.7444.82 Mobile Safari/537.36',
       platform: 'Linux armv8l',
       vendor: 'Google Inc.',
@@ -159,6 +164,7 @@ const ENV_SPOOFER_PRESETS = {
       sublabel: '삼성 인터넷 · 1440×3120 (CSS 412×891 @3.5x)',
       category: 'mobile',
       isIOS: false,
+      supportsBattery: true,
       userAgent: 'Mozilla/5.0 (Linux; Android 15; SM-S938N) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/28.0 Chrome/136.0.0.0 Mobile Safari/537.36',
       platform: 'Linux armv8l',
       vendor: 'Google Inc.',
@@ -186,6 +192,7 @@ const ENV_SPOOFER_PRESETS = {
       sublabel: 'Safari 27.3 · 2064×2752 (CSS 1032×1376 @2x)',
       category: 'tablet',
       isIOS: true,
+      supportsBattery: false,
       userAgent: 'Mozilla/5.0 (iPad; CPU OS 27_3 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.3 Mobile/15E148 Safari/604.1',
       frozenUserAgent: 'Mozilla/5.0 (iPad; CPU OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.3 Mobile/15E148 Safari/604.1',
       platform: 'iPad',
@@ -214,6 +221,7 @@ const ENV_SPOOFER_PRESETS = {
       sublabel: 'x86_64 · 1920×1080 @1x · RTX 4070',
       category: 'desktop',
       isIOS: false,
+      supportsBattery: true,
       userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36',
       platform: 'Win32',
       vendor: 'Google Inc.',
@@ -241,6 +249,7 @@ const ENV_SPOOFER_PRESETS = {
       sublabel: 'MacBook Pro · 3024×1964 (1512×982 @2x)',
       category: 'desktop',
       isIOS: false,
+      supportsBattery: false,
       userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.3 Safari/605.1.15',
       platform: 'MacIntel',
       vendor: 'Apple Computer, Inc.',
@@ -268,6 +277,7 @@ const ENV_SPOOFER_PRESETS = {
       sublabel: 'x86_64 · 1920×1080 @1x · Mesa GPU',
       category: 'desktop',
       isIOS: false,
+      supportsBattery: true,
       userAgent: 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36',
       platform: 'Linux x86_64',
       vendor: 'Google Inc.',
@@ -375,6 +385,7 @@ const DEFAULT_CONFIG = {
     enabled: false,
     presetId: 'iphone18pro_ios27',
     isIOS: true,
+    supportsBattery: false,
     useSafariFrozenUa: false,
     userAgent: ENV_SPOOFER_PRESETS.devices[0].userAgent,
     platform: ENV_SPOOFER_PRESETS.devices[0].platform,
@@ -390,6 +401,10 @@ const DEFAULT_CONFIG = {
     spoofWebgl: true,
     webglVendor: ENV_SPOOFER_PRESETS.devices[0].webglVendor,
     webglRenderer: ENV_SPOOFER_PRESETS.devices[0].webglRenderer,
+    spoofBattery: true,
+    batteryLevel: 78,
+    batteryCharging: false,
+    colorScheme: 'auto', // 'auto' | 'dark' | 'light'
     chUa: ENV_SPOOFER_PRESETS.devices[0].chUa,
     chFullVersionList: ENV_SPOOFER_PRESETS.devices[0].chFullVersionList,
     chPlatform: ENV_SPOOFER_PRESETS.devices[0].chPlatform,
@@ -419,8 +434,17 @@ const DEFAULT_CONFIG = {
     bypassList: 'localhost,127.0.0.1',
     protectWebRtc: true
   },
+  siteScope: {
+    mode: 'all', // 'all' (blacklist) | 'only' (whitelist)
+    includedDomains: []
+  },
+  settings: {
+    autoReload: false
+  },
   savedLocations: [],
-  excludedDomains: []
+  savedProfiles: [],
+  excludedDomains: [],
+  lastToggleSnapshot: null
 };
 
 function estimateTimezoneFromCoords(lat, lng) {
@@ -432,7 +456,6 @@ function estimateTimezoneFromCoords(lat, lng) {
   if (lng > 2 && lng <= 16 && lat >= 42 && lat <= 55) return { timeZone: 'Europe/Paris', locale: 'fr-FR' };
   if (lng >= -85 && lng <= -65 && lat >= 24 && lat <= 50) return { timeZone: 'America/New_York', locale: 'en-US' };
   if (lng >= -130 && lng <= -105 && lat >= 24 && lat <= 50) return { timeZone: 'America/Los_Angeles', locale: 'en-US' };
-  // Longitude-based fallback so clicking anywhere on Earth gets a reasonable timezone
   const offsetHour = Math.round(lng / 15);
   if (offsetHour >= 8 && offsetHour <= 10) return { timeZone: 'Asia/Seoul', locale: 'ko-KR' };
   if (offsetHour >= 1 && offsetHour <= 3) return { timeZone: 'Europe/Paris', locale: 'fr-FR' };

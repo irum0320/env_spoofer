@@ -129,6 +129,20 @@
           uaData = navigator.userAgentData.toJSON?.() || String(e);
         }
       }
+      let battery = 'undefined (미지원 — Safari/iOS/Firefox 표준)';
+      if (typeof navigator.getBattery === 'function') {
+        try {
+          const b = await navigator.getBattery();
+          battery = {
+            charging: b.charging,
+            levelPercent: Math.round(b.level * 100) + '%',
+            chargingTime: b.chargingTime,
+            dischargingTime: b.dischargingTime
+          };
+        } catch (e) {
+          battery = String(e);
+        }
+      }
       const info = {
         userAgent: navigator.userAgent,
         platform: navigator.platform,
@@ -138,9 +152,12 @@
         iosStandalone: navigator.standalone,
         pointerCoarse: window.matchMedia('(pointer: coarse)').matches,
         hoverNone: window.matchMedia('(hover: none)').matches,
+        prefersColorSchemeDark: window.matchMedia('(prefers-color-scheme: dark)').matches,
+        prefersColorSchemeLight: window.matchMedia('(prefers-color-scheme: light)').matches,
         orientation: screen.orientation?.type,
         hardwareConcurrency: navigator.hardwareConcurrency,
         deviceMemory: navigator.deviceMemory,
+        battery,
         screen: `${screen.width}x${screen.height} (DPR: ${window.devicePixelRatio})`,
         webgl: getWebGLInfo(),
         userAgentData: uaData

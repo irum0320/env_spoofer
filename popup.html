@@ -15,8 +15,8 @@
           <img src="icons/icon48.png" alt="EnvSpoofer" />
         </div>
         <div>
-          <h1>EnvSpoofer <span class="badge-ver">v2</span></h1>
-          <p class="subtitle">GPS·시간대 · 실제 기기 모델 · 네트워크·프록시</p>
+          <h1>EnvSpoofer <span class="badge-ver">v3</span></h1>
+          <p class="subtitle">GPS · 기기/배터리 · 네트워크 · 프로필</p>
         </div>
       </div>
       <div class="header-actions">
@@ -45,10 +45,11 @@
     <div class="quick-bar hidden" id="quick-saved-bar"></div>
 
     <!-- Navigation Tabs -->
-    <nav class="tabs" role="tablist">
-      <button class="tab active" data-tab="gps" role="tab">📍 GPS · 시간대</button>
-      <button class="tab" data-tab="device" role="tab">📱 기기 · GPU</button>
-      <button class="tab" data-tab="network" role="tab">🌐 네트워크 · 프록시</button>
+    <nav class="tabs four-tabs" role="tablist">
+      <button class="tab active" data-tab="gps" role="tab">📍 GPS</button>
+      <button class="tab" data-tab="device" role="tab">📱 기기</button>
+      <button class="tab" data-tab="network" role="tab">🌐 네트워크</button>
+      <button class="tab" data-tab="profiles" role="tab">📦 프로필</button>
     </nav>
 
     <!-- Tab Panels -->
@@ -197,6 +198,34 @@
           <button type="button" id="btn-open-device-viewport" class="action-btn primary" style="width:100%;margin-top:8px;">
             📱 현재 페이지를 이 기기 화면 크기로 열기
           </button>
+        </div>
+
+        <!-- Battery & Color Scheme Card -->
+        <div class="card sub-card">
+          <div class="form-row two-col" style="align-items:center;">
+            <label class="checkbox-row compact">
+              <input type="checkbox" id="device-spoof-battery" />
+              <span><strong>🔋 배터리 위장</strong></span>
+            </label>
+            <div class="field">
+              <select id="device-color-scheme" title="prefers-color-scheme 강제 설정">
+                <option value="auto">🌗 테마: 브라우저 기본</option>
+                <option value="dark">🌙 다크모드 강제</option>
+                <option value="light">☀️ 라이트모드 강제</option>
+              </select>
+            </div>
+          </div>
+          <div id="battery-controls" class="battery-row" style="margin-top:7px;">
+            <div class="field">
+              <label for="device-battery-level">잔량 (<span id="battery-level-label">78%</span>)</label>
+              <input type="range" id="device-battery-level" min="1" max="100" value="78" />
+            </div>
+            <label class="checkbox-row compact" style="margin-top:14px;">
+              <input type="checkbox" id="device-battery-charging" />
+              <span>충전 중</span>
+            </label>
+          </div>
+          <div class="hint-text" id="battery-support-hint" style="margin-top:4px;"></div>
         </div>
 
         <details class="advanced-box">
@@ -378,6 +407,48 @@
         <div class="ip-check-row">
           <button type="button" id="btn-check-ip" class="action-btn secondary">🔍 현재 공인 IP / 프록시 확인</button>
           <div id="ip-check-result" class="ip-result">버튼을 눌러 현재 접속 IP를 확인하세요</div>
+        </div>
+      </section>
+
+      <!-- PROFILES & SETTINGS TAB -->
+      <section class="panel" id="panel-profiles">
+        <div class="section-label">📦 통합 프로필 저장 (GPS + 기기 + 네트워크 + 프록시)</div>
+        <div class="save-loc-row">
+          <input type="text" id="profile-save-name" placeholder="프로필 이름 (예: 강남 아이폰 5G)" maxlength="32" />
+          <button type="button" id="btn-save-profile" class="action-btn primary">+ 현재 세트 저장</button>
+        </div>
+        <div class="profile-list" id="profile-list"></div>
+
+        <hr class="divider" />
+
+        <div class="section-label">🎯 사이트 적용 범위 (화이트리스트 / 제외 목록)</div>
+        <div class="scope-switch">
+          <button type="button" class="scope-btn active" id="scope-mode-all" data-mode="all">전체 적용 (제외 목록)</button>
+          <button type="button" class="scope-btn" id="scope-mode-only" data-mode="only">지정 사이트만 작동</button>
+        </div>
+        <div class="save-loc-row">
+          <input type="text" id="domain-add-input" placeholder="도메인 입력 (예: example.com)" />
+          <button type="button" id="btn-add-domain" class="action-btn secondary">+ 추가</button>
+        </div>
+        <div class="saved-loc-list" id="domain-rule-list"></div>
+
+        <hr class="divider" />
+
+        <div class="section-label">⚙️ 편의 설정 &amp; JSON 백업</div>
+        <div class="card sub-card">
+          <label class="checkbox-row compact">
+            <input type="checkbox" id="setting-auto-reload" />
+            <span>설정 변경(ON/OFF·프리셋·단축키) 시 <strong>현재 탭 자동 새로고침</strong></span>
+          </label>
+          <div class="hint-text" style="margin-top:6px;">
+            ⌨️ 단축키 <code>Alt + Shift + E</code> 로 전체 위장을 즉시 ON/OFF 토글할 수 있습니다. (변경: <code>chrome://extensions/shortcuts</code>)
+          </div>
+        </div>
+
+        <div class="map-action-row">
+          <button type="button" id="btn-export-json" class="action-btn secondary">📤 설정 JSON 내보내기</button>
+          <button type="button" id="btn-import-json" class="action-btn secondary">📥 설정 JSON 불러오기</button>
+          <input type="file" id="import-json-file" accept=".json,application/json" style="display:none;" />
         </div>
       </section>
     </main>
